@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Thu Ngân - PK Đa Khoa Dân Y</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f4f6f8;color:#1d2733}
+  header{background:#0b5394;color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+  header h1{font-size:18px;margin:0}
+  nav button{background:transparent;color:#fff;border:1px solid #fff8;border-radius:6px;padding:6px 12px;margin-left:6px;cursor:pointer;font-size:14px}
+  nav button.on{background:#fff;color:#0b5394}
+  main{max-width:1100px;margin:0 auto;padding:20px}
+  .card{background:#fff;border-radius:10px;padding:20px;box-shadow:0 1px 3px #0002;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+  input{width:100%;padding:10px 12px;font-size:18px;border:1px solid #c3cbd4;border-radius:6px}
+  input:focus{outline:2px solid #0b5394;border-color:#0b5394}
+  .btn{background:#0b5394;color:#fff;border:0;border-radius:6px;padding:12px 18px;font-size:16px;cursor:pointer;margin-top:14px}
+  .btn.sec{background:#e8edf2;color:#1d2733}
+  .btn.ok{background:#2e7d32}
+  .muted{color:#667;font-size:13px}
+  .qrbox{text-align:center}
+  .qrbox svg{width:260px;height:260px}
+  .content{font-family:Consolas,monospace;background:#eef3f8;padding:6px 10px;border-radius:4px;display:inline-block;word-break:break-all}
+  .warn{color:#b45309;font-size:13px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border:1px solid #d5dbe1;padding:6px 8px;text-align:left}
+  th{background:#eef3f8}
+  td.num,th.num{text-align:right}
+  .hidden{display:none!important}
+  /* Màn hình khách (điện thoại) */
+  #display{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;padding:16px;text-align:center}
+  #display .amt{font-size:34px;font-weight:700;color:#0b5394;margin:8px 0}
+  #display svg{width:min(88vw,420px);height:auto}
+  #display .who{font-size:18px;margin:4px 0}
+  #display .idle{font-size:22px;color:#667}
+  #display .status{position:fixed;bottom:6px;left:0;right:0;font-size:11px;color:#999}
+  /* In */
+  #printArea{display:none}
+  @media print{
+    body{background:#fff}
+    header,main{display:none!important}
+    #printArea{display:block;padding:10px;font-size:13px}
+    #printArea h2{text-align:center;margin:0 0 4px}
+    #printArea .sign{display:flex;justify-content:space-around;margin-top:40px;text-align:center}
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== MÀN HÌNH KHÁCH (điện thoại) ===== -->
+<div id="display" class="hidden">
+  <div id="dIdle" class="idle">PK ĐA KHOA DÂN Y<br><br>Vui lòng chờ thu ngân tạo mã QR…</div>
+  <div id="dQr" class="hidden">
+    <div style="font-weight:600">Quét mã bằng app ngân hàng để thanh toán</div>
+    <div id="dSvg"></div>
+    <div class="amt" id="dAmt"></div>
+    <div class="who" id="dWho"></div>
+    <div class="muted" id="dBank"></div>
+    <div class="content" id="dContent" style="margin-top:6px"></div>
+  </div>
+  <div class="status" id="dStatus">Đang kết nối…</div>
+</div>
+
+<!-- ===== MÀN HÌNH THU NGÂN (máy tính) ===== -->
+<div id="cashier" class="hidden">
+<header>
+  <h1>QR chuyển khoản – Thu ngân</h1>
+  <nav>
+    <button data-tab="tNhap" class="on">Tạo QR</button>
+    <button data-tab="tTongKet">Tổng kết ngày</button>
+    <button data-tab="tCaiDat">Cài đặt</button>
+  </nav>
+</header>
+<main>
+  <!-- Tạo QR -->
+  <section id="tNhap">
+    <div class="grid">
+      <div class="card">
+        <form id="frm" autocomplete="off">
+          <label>Mã bệnh nhân</label>
+          <input id="fMabn" required>
+          <label>Họ tên bệnh nhân</label>
+          <input id="fTen" required>
+          <label>Số tiền (VNĐ)</label>
+          <input id="fTien" inputmode="numeric" required>
+          <button class="btn" type="submit">Tạo QR &amp; gửi sang điện thoại (Enter)</button>
+          <button class="btn sec" type="button" id="bClear">Xoá màn hình khách</button>
+        </form>
+        <p class="muted">Nội dung chuyển khoản: <span class="content" id="pContent">—</span></p>
+        <p class="warn hidden" id="pWarn">Nội dung dài hơn 25 ký tự: một số ngân hàng có thể cắt bớt phần tên.</p>
+      </div>
+      <div class="card qrbox">
+        <div id="cSvg" class="muted" style="padding:100px 0">Chưa có mã QR</div>
+        <div id="cInfo"></div>
+        <button class="btn sec" type="button" id="bResend">Gửi lại sang điện thoại</button>
+      </div>
+    </div>
+    <div class="card">
+      <b>Giao dịch hôm nay</b>
+      <span class="muted">– bấm "Đã nhận" sau khi kiểm tra tiền đã về tài khoản</span>
+      <div id="todayList" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- Tổng kết -->
+  <section id="tTongKet" class="hidden">
+    <div class="card">
+      <label>Ngày</label>
+      <input type="date" id="fNgay" style="max-width:220px">
+      <label style="font-weight:400"><input type="checkbox" id="fChiNhan" checked style="width:auto"> Chỉ tính giao dịch "Đã nhận"</label>
+      <div id="sumBox" style="margin-top:14px"></div>
+      <button class="btn" id="bPrint">In bàn giao kế toán</button>
+      <button class="btn sec" id="bCsv">Xuất Excel (CSV)</button>
+    </div>
+  </section>
+
+  <!-- Cài đặt -->
+  <section id="tCaiDat" class="hidden">
+    <div class="card">
+      <label>Mã ngân hàng (BIN)</label><input id="sBin">
+      <label>Số tài khoản</label><input id="sAcc">
+      <label>Tên tài khoản</label><input id="sName">
+      <label>Tên ngân hàng (hiển thị)</label><input id="sBank">
+      <button class="btn" id="bSave">Lưu</button>
+    </div>
+    <div class="card qrbox">
+      <b>Kết nối điện thoại hiển thị QR</b>
+      <p class="muted">Dùng camera điện thoại quét mã dưới đây để mở màn hình khách. Để điện thoại luôn sáng màn hình.</p>
+      <div id="pairSvg"></div>
+      <p class="muted" style="word-break:break-all" id="pairUrl"></p>
+      <button class="btn sec" id="bNewTopic">Đổi mã kết nối (khi nghi lộ)</button>
+    </div>
+  </section>
+</main>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+/* ================= Cấu hình mặc định ================= */
+const DEFAULT = { bin:'970418', acc:'6720453967', name:'CTY TNHH PK DA KHOA DAN Y', bank:'BIDV - CN Nam Đồng Nai' };
+const RELAY = 'https://ntfy.sh/';   // kênh trung chuyển miễn phí máy tính -> điện thoại
+
+const ls = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('vi-VN');
+
+/* ================= Tạo chuỗi VietQR (chuẩn EMVCo / Napas) ================= */
+function tlv(id, val){ return id + String(val.length).padStart(2,'0') + val; }
+function crc16(s){
+  let crc = 0xFFFF;
+  for (let i=0;i<s.length;i++){
+    crc ^= s.charCodeAt(i) << 8;
+    for (let j=0;j<8;j++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xFFFF : (crc << 1) & 0xFFFF;
+  }
+  return crc.toString(16).toUpperCase().padStart(4,'0');
+}
+function vietqr(cfg, amount, content){
+  const acct = tlv('00','A000000727') + tlv('01', tlv('00',cfg.bin) + tlv('01',cfg.acc)) + tlv('02','QRIBFTTA');
+  let s = tlv('00','01') + tlv('01','12') + tlv('38',acct) + tlv('53','704')
+        + tlv('54', String(amount)) + tlv('58','VN') + tlv('62', tlv('08', content)) + '6304';
+  return s + crc16(s);
+}
+function qrSvg(text){
+  const q = qrcode(0,'M'); q.addData(text); q.make();
+  return q.createSvgTag({cellSize:4, margin:2, scalable:true});
+}
+function boDau(s){
+  return s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
+          .toUpperCase().replace(/[^A-Z0-9]/g,'');
+}
+function ddmmyy(d){ return String(d.getDate()).padStart(2,'0') + String(d.getMonth()+1).padStart(2,'0') + String(d.getFullYear()).slice(2); }
+function isoDay(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function buildContent(mabn, ten, d){ return boDau(mabn) + '_' + ddmmyy(d) + '_' + boDau(ten); }
+
+/* ================= Chế độ ================= */
+const params = new URLSearchParams(location.search);
+if (params.has('display')) startDisplay(); else startCashier();
+
+/* ---------- Điện thoại ---------- */
+function startDisplay(){
+  $('display').classList.remove('hidden');
+  const topic = location.hash.slice(1);
+  if (!topic){ $('dStatus').textContent = 'Thiếu mã kết nối – hãy quét lại mã trong mục Cài đặt của máy thu ngân.'; return; }
+  let es;
+  const connect = () => {
+    es = new EventSource(RELAY + topic + '/sse');
+    es.onopen = () => $('dStatus').textContent = 'Đã kết nối';
+    es.onerror = () => $('dStatus').textContent = 'Mất kết nối, đang thử lại…';
+    es.onmessage = ev => {
+      try{
+        const m = JSON.parse(JSON.parse(ev.data).message);
+        if (m.clear){ $('dQr').classList.add('hidden'); $('dIdle').classList.remove('hidden'); return; }
+        $('dSvg').innerHTML = qrSvg(m.qr);
+        $('dAmt').textContent = fmt(m.amount) + ' đ';
+        $('dWho').textContent = m.ten + ' – ' + m.mabn;
+        $('dBank').textContent = m.bank + ' · ' + m.acc + ' · ' + m.accName;
+        $('dContent').textContent = m.content;
+        $('dIdle').classList.add('hidden'); $('dQr').classList.remove('hidden');
+      }catch(e){}
+    };
+  };
+  connect();
+  try{ navigator.wakeLock && navigator.wakeLock.request('screen'); }catch(e){}
+}
+
+/* ---------- Máy tính thu ngân ---------- */
+function startCashier(){
+  $('cashier').classList.remove('hidden');
+  let cfg = ls.get('cfg', DEFAULT);
+  let topic = ls.get('topic', null);
+  if (!topic){ topic = newTopic(); }
+  let last = null;
+
+  function newTopic(){
+    const t = 'pkdany-' + Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,'0')).join('');
+    ls.set('topic', t); return t;
+  }
+  const send = obj => fetch(RELAY + topic, {method:'POST', body: JSON.stringify(obj)})
+      .catch(()=>alert('Không gửi được sang điện thoại – kiểm tra Internet.'));
+
+  // tabs
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on', x===b));
+    ['tNhap','tTongKet','tCaiDat'].forEach(id => $(id).classList.toggle('hidden', id!==b.dataset.tab));
+    if (b.dataset.tab==='tTongKet') renderSum();
+    if (b.dataset.tab==='tCaiDat') renderSettings();
+  });
+
+  // định dạng số tiền khi gõ
+  $('fTien').addEventListener('input', e => {
+    const n = e.target.value.replace(/\D/g,''); e.target.value = n ? fmt(n) : ''; preview();
+  });
+  $('fMabn').addEventListener('input', preview);
+  $('fTen').addEventListener('input', preview);
+  function preview(){
+    const c = buildContent($('fMabn').value, $('fTen').value, new Date());
+    $('pContent').textContent = c; $('pWarn').classList.toggle('hidden', c.length <= 25);
+  }
+
+  $('frm').onsubmit = e => {
+    e.preventDefault();
+    const mabn = $('fMabn').value.trim(), ten = $('fTen').value.trim();
+    const amount = parseInt($('fTien').value.replace(/\D/g,''),10);
+    if (!mabn || !ten || !amount){ alert('Nhập đủ mã BN, họ tên và số tiền.'); return; }
+    const now = new Date();
+    const content = buildContent(mabn, ten, now);
+    const qr = vietqr(cfg, amount, content);
+    last = {mabn, ten, amount, content, qr, bank:cfg.bank, acc:cfg.acc, accName:cfg.name};
+    $('cSvg').classList.remove('muted'); $('cSvg').style.padding='0';
+    $('cSvg').innerHTML = qrSvg(qr);
+    $('cInfo').innerHTML = '<b>'+fmt(amount)+' đ</b><br>'+ten+' – '+mabn+'<br><span class="content">'+content+'</span>';
+    send(last);
+    const tx = ls.get('tx', []);
+    tx.push({id: now.getTime(), day: isoDay(now), time: now.toTimeString().slice(0,5), mabn, ten, amount, content, nhan:false});
+    ls.set('tx', tx);
+    $('frm').reset(); preview(); $('fMabn').focus();
+    renderToday();
+  };
+  $('bResend').onclick = () => last ? send(last) : alert('Chưa có mã QR nào.');
+  $('bClear').onclick = () => send({clear:true});
+
+  function renderToday(){
+    const today = isoDay(new Date());
+    const rows = ls.get('tx', []).filter(t=>t.day===today).reverse();
+    if (!rows.length){ $('todayList').innerHTML = '<span class="muted">Chưa có giao dịch.</span>'; return; }
+    $('todayList').innerHTML = '<table><tr><th>Giờ</th><th>Mã BN</th><th>Họ tên</th><th class="num">Số tiền</th><th>Nội dung CK</th><th>Trạng thái</th><th></th></tr>' +
+      rows.map(t=>`<tr><td>${t.time}</td><td>${esc(t.mabn)}</td><td>${esc(t.ten)}</td><td class="num">${fmt(t.amount)}</td><td>${t.content}</td>
+        <td><button class="btn ${t.nhan?'ok':'sec'}" style="margin:0;padding:4px 10px;font-size:13px" onclick="toggleNhan(${t.id})">${t.nhan?'✓ Đã nhận':'Chưa nhận'}</button></td>
+        <td><button class="btn sec" style="margin:0;padding:4px 10px;font-size:13px" onclick="delTx(${t.id})">Xoá</button></td></tr>`).join('') + '</table>';
+  }
+  window.toggleNhan = id => { const tx = ls.get('tx',[]); const t = tx.find(x=>x.id===id); if(t){t.nhan=!t.nhan; ls.set('tx',tx);} renderToday(); };
+  window.delTx = id => { if(!confirm('Xoá giao dịch này?')) return; ls.set('tx', ls.get('tx',[]).filter(x=>x.id!==id)); renderToday(); };
+  const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  // tổng kết
+  $('fNgay').value = isoDay(new Date());
+  $('fNgay').onchange = renderSum; $('fChiNhan').onchange = renderSum;
+  function sumRows(){
+    return ls.get('tx',[]).filter(t=>t.day===$('fNgay').value && (!$('fChiNhan').checked || t.nhan));
+  }
+  function sumTable(rows){
+    const total = rows.reduce((a,t)=>a+t.amount,0);
+    return '<table><tr><th>STT</th><th>Giờ</th><th>Mã BN</th><th>Họ tên</th><th>Nội dung CK</th><th class="num">Số tiền</th></tr>' +
+      rows.map((t,i)=>`<tr><td>${i+1}</td><td>${t.time}</td><td>${esc(t.mabn)}</td><td>${esc(t.ten)}</td><td>${t.content}</td><td class="num">${fmt(t.amount)}</td></tr>`).join('') +
+      `<tr><th colspan="5">TỔNG CỘNG: ${rows.length} bệnh nhân</th><th class="num">${fmt(total)}</th></tr></table>`;
+  }
+  function renderSum(){ const r = sumRows(); $('sumBox').innerHTML = r.length ? sumTable(r) : '<span class="muted">Không có giao dịch.</span>'; }
+  $('bPrint').onclick = () => {
+    const d = $('fNgay').value.split('-').reverse().join('/');
+    $('printArea').innerHTML = `<div style="font-weight:600">CTY TNHH PK ĐA KHOA DÂN Y</div>
+      <h2>BẢNG KÊ THU TIỀN CHUYỂN KHOẢN</h2>
+      <div style="text-align:center;margin-bottom:10px">Ngày ${d} – TK ${cfg.acc} (${cfg.bank})</div>
+      ${sumTable(sumRows())}
+      <div class="sign"><div><b>Thu ngân</b><br><i>(Ký, ghi rõ họ tên)</i></div><div><b>Kế toán</b><br><i>(Ký, ghi rõ họ tên)</i></div></div>`;
+    window.print();
+  };
+  $('bCsv').onclick = () => {
+    const rows = sumRows();
+    const lines = [['STT','Ngay','Gio','MaBN','HoTen','NoiDungCK','SoTien','DaNhan']].concat(
+      rows.map((t,i)=>[i+1,t.day,t.time,t.mabn,t.ten,t.content,t.amount,t.nhan?'x':'']));
+    const csv = '﻿' + lines.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+    a.download = 'chuyenkhoan_' + $('fNgay').value + '.csv'; a.click();
+  };
+
+  // cài đặt
+  function renderSettings(){
+    $('sBin').value=cfg.bin; $('sAcc').value=cfg.acc; $('sName').value=cfg.name; $('sBank').value=cfg.bank;
+    const url = location.origin + location.pathname + '?display=1#' + topic;
+    $('pairSvg').innerHTML = qrSvg(url); $('pairSvg').querySelector('svg').style.width='220px';
+    $('pairUrl').textContent = url;
+  }
+  $('bSave').onclick = () => {
+    cfg = {bin:$('sBin').value.trim(), acc:$('sAcc').value.trim(), name:$('sName').value.trim(), bank:$('sBank').value.trim()};
+    ls.set('cfg', cfg); alert('Đã lưu.');
+  };
+  $('bNewTopic').onclick = () => { if(confirm('Đổi mã? Điện thoại phải quét lại.')){ topic = newTopic(); renderSettings(); } };
+
+  renderToday(); $('fMabn').focus();
+}
+</script>
+</body>
+</html>
