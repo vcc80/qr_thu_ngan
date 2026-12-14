@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin – QR Thu Ngân</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="common.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Quản trị – QR chuyển khoản</h1>
+  <nav id="nav" class="hidden">
+    <button data-tab="tTong" class="on">Tổng quan</button>
+    <button data-tab="tDo">Dò sổ phụ</button>
+    <button data-tab="tCfg">Cấu hình</button>
+    <button id="bOut">Thoát</button>
+  </nav>
+</header>
+<main>
+  <!-- Đăng nhập -->
+  <section id="tLogin" class="card" style="max-width:520px;margin:40px auto">
+    <label>Địa chỉ máy chủ (Web app URL)</label><input id="lUrl">
+    <label>Mật khẩu admin</label><input id="lPass" type="password">
+    <button class="btn" id="bLogin">Đăng nhập</button>
+  </section>
+
+  <!-- Tổng quan -->
+  <section id="tTong" class="hidden">
+    <div class="card">
+      <div class="row4">
+        <div><label>Từ ngày</label><input type="date" id="gFrom"></div>
+        <div><label>Đến ngày</label><input type="date" id="gTo"></div>
+        <div><label>Chi nhánh</label><select id="gCn"></select></div>
+        <div><label>Trạng thái</label><select id="gSt">
+          <option value="">Tất cả</option><option>Đã nhận</option><option>Chờ</option><option>Chưa thấy</option><option>Lệch tiền</option></select></div>
+      </div>
+      <button class="btn" id="gXem">Xem</button>
+      <button class="btn sec" id="gXlsx">Tải Excel chi tiết</button>
+    </div>
+    <div class="card"><div id="gStats" class="row4"></div></div>
+    <div class="card"><b>Theo chi nhánh / quầy / người thu</b><div id="gGroup" style="margin-top:10px"></div></div>
+    <div class="card"><b>Chi tiết</b><div id="gList" style="margin-top:10px"></div></div>
+  </section>
+
+  <!-- Dò sổ phụ -->
+  <section id="tDo" class="hidden">
+    <div class="card">
+      <b>Tải file sổ phụ (lịch sử giao dịch) xuất từ ngân hàng</b>
+      <p class="muted">Hỗ trợ file Excel "Thông tin lịch sử giao dịch tài khoản" của BIDV. Có thể chọn nhiều file (nhiều chi nhánh) cùng lúc.
+        Chương trình tìm trong nội dung chuyển khoản đoạn <span class="content">MABN_NGAY</span> và so số tiền.</p>
+      <input type="file" id="dFile" accept=".xlsx,.xls,.csv" multiple>
+      <div id="dOut" style="margin-top:14px"></div>
+      <button class="btn hidden" id="dSave">Lưu kết quả đối chiếu</button>
+    </div>
+  </section>
+
+  <!-- Cấu hình -->
+  <section id="tCfg" class="hidden">
+    <div class="card">
+      <b>Mã truy cập cho máy thu ngân:</b> <span class="content" id="cKey">…</span>
+      <p class="muted">Nhập địa chỉ máy chủ + mã này ở mục Cài đặt của mỗi máy thu ngân. Đổi mã / mật khẩu admin: sửa trực tiếp trang <b>Config</b> trong Google Sheet.</p>
+    </div>
+    <div id="cTables"></div>
+  </section>
+</main>
+
+<script>
+let URL_ = ls.get('adminUrl', ''), PASS = '';
+let dm = {ChiNhanh:[], Quay:[], ThuNgan:[], Buoi:[]};
+const call = body => api(URL_, Object.assign({pass: PASS}, body));
+const sum = rows => rows.reduce((a,t)=>a+Number(t.sotien||0),0);
+
+$('lUrl').value = URL_;
+$('bLogin').onclick = async () => {
+  URL_ = $('lUrl').value.trim(); PASS = $('lPass').value;
+  try{
+    const r = await call({action:'config'});
+    if (!r.admin) throw new Error('Sai mật khẩu admin');
+    dm = r.data; ls.set('adminUrl', URL_);
+    $('tLogin').classList.add('hidden'); $('nav').classList.remove('hidden');
+    showTab('tTong');
+  }catch(e){ alert('Không đăng nhập được: ' + e.message); }
+};
+$('lPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('bLogin').click(); });
+$('bOut').onclick = () => location.reload();
+
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t){
+  document.querySelectorAll('nav button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  ['tTong','tDo','tCfg'].forEach(id => $(id).classList.toggle('hidden', id !== t));
+  if (t === 'tTong') initTong();
+  if (t === 'tCfg') renderCfg();
+}
+const cnName = ma => (dm.ChiNhanh.find(c => c.ma === ma) || {}).ten || ma;
+const quayName = (cn, ma) => (dm.Quay.find(q => q.chinhanh === cn && q.ma === ma) || {}).ten || ma;
+const badge = s => `<span class="badge ${s==='Đã nhận'?'ok':(s==='Chờ'||!s?'':'bad')}">${esc(s||'Chờ')}</span>`;
+
+/* ================= TỔNG QUAN ================= */
+let gRows = [], tongInit = false;
+function initTong(){
+  if (!tongInit){
+    $('gFrom').value = $('gTo').value = isoDay(new Date()); tongInit = true;
+    ['gFrom','gTo','gCn','gSt'].forEach(id => $(id).onchange = loadTong); $('gXem').onclick = loadTong;
+  }
+  const v = $('gCn').value;
+  $('gCn').innerHTML = '<option value="">Tất cả</option>' + dm.ChiNhanh.map(c => `<option value="${esc(c.ma)}">${esc(c.ten)}</option>`).join('');
+  $('gCn').value = v; loadTong();
+}
+async function loadTong(){
+  $('gList').innerHTML = '<span class="muted">Đang tải…</span>';
+  try{
+    const r = await call({action:'listTx', from:$('gFrom').value, to:$('gTo').value, chinhanh:$('gCn').value});
+    gRows = r.rows.filter(t => !$('gSt').value || (t.trangthai||'Chờ') === $('gSt').value);
+  }catch(e){ $('gList').innerHTML = '<span class="warn">' + esc(e.message) + '</span>'; return; }
+  const by = s => gRows.filter(t => (t.trangthai||'Chờ') === s);
+  const stat = (lbl, rows) => `<div class="stat">${lbl}<b>${fmt(sum(rows))} đ</b><span class="muted">${rows.length} giao dịch</span></div>`;
+  $('gStats').innerHTML = stat('Tổng QR đã tạo', gRows) + stat('Đã nhận', by('Đã nhận')) + stat('Chờ đối chiếu', by('Chờ')) + stat('Chưa thấy / Lệch tiền', by('Chưa thấy').concat(by('Lệch tiền')));
+  // nhóm
+  const g = {};
+  gRows.forEach(t => { const k = [t.chinhanh, t.quay, t.thungan].join('|'); (g[k] = g[k] || []).push(t); });
+  const keys = Object.keys(g).sort();
+  $('gGroup').innerHTML = keys.length ? '<table><tr><th>Chi nhánh</th><th>Quầy</th><th>Người thu</th><th class="num">Số GD</th><th class="num">Tổng tiền</th><th class="num">Đã nhận</th><th class="num">Chưa nhận</th></tr>' +
+    keys.map(k => { const [cn, q, tn] = k.split('|'), rs = g[k], ok = rs.filter(t => t.trangthai === 'Đã nhận');
+      return `<tr><td>${esc(cnName(cn))}</td><td>${esc(quayName(cn,q))}</td><td>${esc(tn)}</td><td class="num">${rs.length}</td><td class="num">${fmt(sum(rs))}</td><td class="num">${fmt(sum(ok))}</td><td class="num">${fmt(sum(rs)-sum(ok))}</td></tr>`; }).join('') +
+    `<tr><th colspan="3">TỔNG</th><th class="num">${gRows.length}</th><th class="num">${fmt(sum(gRows))}</th><th class="num">${fmt(sum(by('Đã nhận')))}</th><th class="num">${fmt(sum(gRows)-sum(by('Đã nhận')))}</th></tr></table>` : '<span class="muted">Không có dữ liệu.</span>';
+  $('gList').innerHTML = gRows.length ? '<table><tr><th>Ngày</th><th>Thời gian</th><th>Chi nhánh</th><th>Quầy</th><th>Buổi</th><th>Người thu</th><th>Mã BN</th><th>Họ tên</th><th>Nội dung</th><th class="num">Số tiền</th><th>Trạng thái</th><th>Ghi chú</th></tr>' +
+    gRows.map(t => `<tr><td>${viDay(t.ngay)}</td><td>${esc(t.thoigian)}</td><td>${esc(cnName(t.chinhanh))}</td><td>${esc(quayName(t.chinhanh,t.quay))}</td><td>${esc(t.buoi)}</td><td>${esc(t.thungan)}</td><td>${esc(t.mabn)}</td><td>${esc(t.hoten)}</td><td>${esc(t.noidung)}</td><td class="num">${fmt(t.sotien)}</td><td>${badge(t.trangthai)}</td><td>${esc(t.ghichu)}${t.sothamchieu?'<br><span class="muted">'+esc(t.sothamchieu)+'</span>':''}</td></tr>`).join('') + '</table>' : '';
+}
+$('gXlsx').onclick = () => exportXlsx(`ChuyenKhoan_${$('gFrom').value}_${$('gTo').value}.xlsx`,
+  `CHI TIẾT CHUYỂN KHOẢN từ ${viDay($('gFrom').value)} đến ${viDay($('gTo').value)}`,
+  ['Ngày','Thời gian','Chi nhánh','Quầy','Buổi','Người thu','Mã BN','Họ tên','Nội dung CK','Số tiền','Trạng thái','Số tham chiếu NH','Tiền về','Ghi chú'],
+  gRows.map(t => [viDay(t.ngay), t.thoigian, cnName(t.chinhanh), quayName(t.chinhanh,t.quay), t.buoi, t.thungan, t.mabn, t.hoten, t.noidung, Number(t.sotien), t.trangthai||'Chờ', t.sothamchieu, t.tienve ? Number(t.tienve) : '', t.ghichu]));
+
+/* ================= DÒ SỔ PHỤ ================= */
+const num = v => typeof v === 'number' ? v : Number(String(v||'').replace(/[^\d.-]/g,'')) || 0;
+function parseTime(v){
+  if (v instanceof Date) return {iso: isoDay(v), text: v.toLocaleString('vi-VN')};
+  const m = String(v||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? {iso: `${m[3]}-${pad(m[2])}-${pad(m[1])}`, text: String(v)} : null;
+}
+function parseStatement(aoa, fname){
+  let acc = '', hi = -1;
+  aoa.forEach((r, i) => {
+    const a = String(r[0]||'').trim().toLowerCase();
+    if (!acc && a.startsWith('số tài khoản') && r[1]) acc = String(r[1]).replace(/\D/g,'');
+    if (hi < 0 && r.some(c => /nội dung/i.test(String(c||''))) && r.some(c => /tiền vào|ghi có|có/i.test(String(c||'')))) hi = i;
+  });
+  if (hi < 0) throw new Error(fname + ': không tìm thấy dòng tiêu đề (cột "Nội dung giao dịch", "Tiền vào")');
+  const h = aoa[hi].map(c => String(c||'').toLowerCase());
+  const col = re => h.findIndex(c => re.test(c));
+  const cRef = col(/tham chiếu|số ct|mã gd/), cTime = col(/thời gian|ngày/), cIn = col(/tiền vào|ghi có/), cND = col(/nội dung|diễn giải/);
+  const credits = [];
+  aoa.slice(hi+1).forEach(r => {
+    const amt = num(r[cIn]), t = parseTime(r[cTime]);
+    if (amt > 0 && t) credits.push({ref: String(r[cRef]||''), iso: t.iso, time: t.text, amount: amt, nd: String(r[cND]||''), norm: boDau(r[cND])});
+  });
+  return {acc, credits};
+}
+
+let dUpdates = [];
+$('dFile').onchange = async e => {
+  const files = Array.from(e.target.files); if (!files.length) return;
+  $('dOut').innerHTML = '<span class="muted">Đang đọc và đối chiếu…</span>'; $('dSave').classList.add('hidden');
+  dUpdates = []; let html = '';
+  for (const f of files){
+    try{
+      const wb = XLSX.read(await f.arrayBuffer(), {type:'array', cellDates:true});
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:''});
+      const st = parseStatement(aoa, f.name);
+      const cn = dm.ChiNhanh.find(c => String(c.sotk).replace(/\D/g,'') === st.acc);
+      if (!cn){ html += `<div class="card warnbox">${esc(f.name)}: số tài khoản ${esc(st.acc)} chưa khai báo trong Cấu hình → Chi nhánh.</div>`; continue; }
+      if (!st.credits.length){ html += `<div class="card">${esc(f.name)}: không có khoản tiền vào.</div>`; continue; }
+      const days = st.credits.map(c => c.iso).sort(), from = days[0], to = days[days.length-1];
+      const fromTx = isoDay(new Date(new Date(from).getTime() - 3*86400000)); // khách có thể chuyển trễ vài ngày
+      const r = await call({action:'listTx', from: fromTx, to, chinhanh: cn.ma});
+      html += matchOne(f.name, cn, st, r.rows, from, to);
+    }catch(err){ html += `<div class="card warnbox">${esc(f.name)}: ${esc(err.message)}</div>`; }
+  }
+  $('dOut').innerHTML = html || '<span class="muted">Không có kết quả.</span>';
+  if (dUpdates.length) { $('dSave').textContent = `Lưu kết quả đối chiếu (${dUpdates.length} giao dịch)`; $('dSave').classList.remove('hidden'); }
+};
+
+function matchOne(fname, cn, st, txs, from, to){
+  const used = new Set();
+  txs.forEach(t => { if (t.trangthai === 'Đã nhận' && t.sothamchieu) used.add(t.sothamchieu); });
+  const res = [];
+  txs.forEach(t => {
+    if (t.trangthai === 'Đã nhận' && t.sothamchieu){ res.push({t, s:'Đã nhận', note:'Đã đối chiếu trước đó'}); return; }
+    const amt = Number(t.sotien), mabn = boDau(t.mabn);
+    const d = t.ngay.split('-'), key = mabn + d[2] + d[1] + d[0].slice(2);
+    const avail = st.credits.filter(c => !used.has(c.ref) && c.iso >= t.ngay);
+    let c = avail.find(c => c.norm.includes(key) && c.amount === amt), s = 'Đã nhận', note = '';
+    if (!c && mabn.length >= 4){ c = avail.find(c => c.norm.includes(mabn) && c.amount === amt); if (c) note = 'Khớp theo mã BN + số tiền'; }
+    if (!c){ c = avail.find(c => c.norm.includes(key)); if (c){ s = 'Lệch tiền'; note = `Về ${fmt(c.amount)}, lệch ${fmt(c.amount - amt)}`; } }
+    if (c){ used.add(c.ref); res.push({t, s, note, c}); }
+    else if (t.ngay >= from && t.ngay <= to) res.push({t, s:'Chưa thấy', note:'Không thấy trong sổ phụ'});
+  });
+  res.forEach(x => {
+    if (x.note === 'Đã đối chiếu trước đó') return;
+    dUpdates.push({id: x.t.id, trangthai: x.s, sothamchieu: x.c ? x.c.ref : '', tienve: x.c ? x.c.amount : '', thoigianve: x.c ? x.c.time : '', ghichu: x.note});
+  });
+  const extra = st.credits.filter(c => !used.has(c.ref));
+  const cnt = s => res.filter(x => x.s === s);
+  const okSum = sum(cnt('Đã nhận').map(x => x.t));
+  const inTx = res.filter(x => x.t.ngay >= from && x.t.ngay <= to).map(x => x.t);
+  return `<div class="card"><b>${esc(cn.ten)} – TK ${esc(cn.sotk)}</b> <span class="muted">(${esc(fname)}, sổ phụ từ ${viDay(from)} đến ${viDay(to)})</span>
+    <div class="row4" style="margin:12px 0">
+      <div class="stat">QR tạo trong kỳ<b>${fmt(sum(inTx))} đ</b><span class="muted">${inTx.length} giao dịch</span></div>
+      <div class="stat">Đã nhận đủ<b>${fmt(okSum)} đ</b><span class="muted">${cnt('Đã nhận').length} giao dịch</span></div>
+      <div class="stat">Chưa thấy tiền<b>${fmt(sum(cnt('Chưa thấy').map(x=>x.t)))} đ</b><span class="muted">${cnt('Chưa thấy').length} giao dịch</span></div>
+      <div class="stat">Lệch tiền<b>${cnt('Lệch tiền').length}</b><span class="muted">giao dịch</span></div>
+    </div>
+    ${res.length ? '<table><tr><th>Ngày</th><th>Người thu</th><th>Mã BN</th><th>Họ tên</th><th class="num">Số tiền</th><th>Kết quả</th><th>Sổ phụ</th></tr>' +
+      res.sort((a,b) => (a.s==='Đã nhận') - (b.s==='Đã nhận')).map(x => `<tr><td>${viDay(x.t.ngay)}</td><td>${esc(x.t.thungan)}</td><td>${esc(x.t.mabn)}</td><td>${esc(x.t.hoten)}</td><td class="num">${fmt(x.t.sotien)}</td>
+        <td>${badge(x.s)}<br><span class="muted">${esc(x.note)}</span></td><td class="muted">${x.c ? esc(x.c.time) + '<br>' + esc(x.c.nd.slice(0,90)) : ''}</td></tr>`).join('') + '</table>' : '<span class="muted">Không có QR nào trong kỳ.</span>'}
+    <p><b>Tiền vào không khớp QR nào (${extra.length} khoản – ${fmt(extra.reduce((a,c)=>a+c.amount,0))} đ):</b></p>
+    ${extra.length ? '<table><tr><th>Thời gian</th><th>Số tham chiếu</th><th class="num">Số tiền</th><th>Nội dung</th></tr>' +
+      extra.map(c => `<tr><td>${esc(c.time)}</td><td>${esc(c.ref)}</td><td class="num">${fmt(c.amount)}</td><td>${esc(c.nd)}</td></tr>`).join('') + '</table>' : '<span class="muted">Không có.</span>'}
+  </div>`;
+}
+$('dSave').onclick = async () => {
+  try{ const r = await call({action:'applyMatch', updates:dUpdates}); alert(`Đã lưu ${r.n} giao dịch.`); $('dSave').classList.add('hidden'); }
+  catch(e){ alert('Lỗi: ' + e.message); }
+};
+
+/* ================= CẤU HÌNH ================= */
+const CFG = {
+  ChiNhanh: {title:'Chi nhánh', cols:{ma:'Mã CN (VD: CN1)', ten:'Tên chi nhánh', bin:'Mã NH (BIN)', sotk:'Số tài khoản', tentk:'Tên tài khoản (không dấu)', nganhang:'Tên ngân hàng'},
+             note:'Mã BIN thường gặp: BIDV 970418 · Vietcombank 970436 · VietinBank 970415 · Agribank 970405 · Techcombank 970407 · MB 970422 · ACB 970416'},
+  Quay:     {title:'Quầy thu ngân', cols:{ma:'Mã quầy (VD: Q1)', chinhanh:'Mã CN', ten:'Tên quầy'}},
+  ThuNgan:  {title:'Người thu ngân', cols:{ten:'Họ tên', chinhanh:'Mã CN (để trống = mọi CN)'}},
+  Buoi:     {title:'Buổi làm việc', cols:{ten:'Tên buổi', tu:'Từ giờ (HH:MM)', den:'Đến giờ (HH:MM)'}}
+};
+async function renderCfg(){
+  call({action:'getKey'}).then(r => $('cKey').textContent = r.key).catch(()=>{});
+  $('cTables').innerHTML = Object.keys(CFG).map(t => `<div class="card"><b>${CFG[t].title}</b>
+    ${CFG[t].note ? `<p class="muted">${CFG[t].note}</p>` : ''}<div id="ct_${t}" style="margin-top:8px"></div>
+    <button class="btn sec" onclick="addRow('${t}')">+ Thêm dòng</button> <button class="btn" onclick="saveTable('${t}')">Lưu ${CFG[t].title.toLowerCase()}</button></div>`).join('');
+  Object.keys(CFG).forEach(drawTable);
+}
+function drawTable(t){
+  const cols = Object.keys(CFG[t].cols);
+  $('ct_' + t).innerHTML = '<table><tr>' + cols.map(c => `<th>${CFG[t].cols[c]}</th>`).join('') + '<th></th></tr>' +
+    dm[t].map((r,i) => '<tr>' + cols.map(c => `<td><input value="${esc(r[c])}" oninput="dm.${t}[${i}].${c}=this.value"></td>`).join('') +
+      `<td><button class="btn sec small" onclick="dm.${t}.splice(${i},1);drawTable('${t}')">Xoá</button></td></tr>`).join('') + '</table>';
+}
+function addRow(t){ const o = {}; Object.keys(CFG[t].cols).forEach(c => o[c] = ''); dm[t].push(o); drawTable(t); }
+async function saveTable(t){
+  const rows = dm[t].filter(r => Object.values(r).some(v => String(v).trim()));
+  if (t === 'ChiNhanh') rows.forEach(r => { r.tentk = boDauSpace(r.tentk); r.sotk = String(r.sotk).replace(/\s/g,''); });
+  try{ await call({action:'saveConfig', table:t, rows}); dm[t] = rows; drawTable(t); alert('Đã lưu. Máy thu ngân bấm "Kết nối & tải danh mục" hoặc tải lại trang để cập nhật.'); }
+  catch(e){ alert('Lỗi: ' + e.message); }
+}
+const boDauSpace = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toUpperCase().trim();
+</script>
+</body>
+</html>
