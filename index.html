@@ -209,7 +209,16 @@ function startDisplay(){
     };
   };
   connect();
-  try{ navigator.wakeLock && navigator.wakeLock.request('screen'); }catch(e){}
+  // Giữ màn hình luôn sáng: xin lại khi quay lại trang hoặc khi chạm màn hình
+  let lock = null;
+  const keepAwake = async () => {
+    try{ if (navigator.wakeLock && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); }catch(e){}
+  };
+  keepAwake();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState==='visible') keepAwake(); });
+  document.addEventListener('click', keepAwake);
+  document.addEventListener('touchstart', keepAwake);
+  setInterval(keepAwake, 30000);
 }
 
 /* ---------- Máy tính thu ngân ---------- */
