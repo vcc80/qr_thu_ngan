@@ -213,6 +213,11 @@ async function startCashier(){
     if (!/^\d{4}$/.test(mabn)){ alert('Nhập đúng 4 số cuối mã bệnh án.'); $('fMabn').focus(); return; }
     if (!amount){ alert('Nhập số tiền.'); $('fTien').focus(); return; }
     const c = cn(), now = new Date(), content = buildContent(mabn, ten, now);
+    if (!/^\d{6}$/.test(String(c.bin).trim()) || !/^\d{6,19}$/.test(String(c.sotk).trim())){
+      alert(`Cấu hình chi nhánh "${c.ten}" sai: mã ngân hàng (BIN) phải là 6 số, VD BIDV = 970418; số tài khoản phải là số thật.\nHiện tại: BIN = "${c.bin}", STK = "${c.sotk}". Báo admin sửa trong Cấu hình → Chi nhánh.`);
+      return;
+    }
+    c.bin = String(c.bin).trim(); c.sotk = String(c.sotk).trim();
     const qr = vietqr(c.bin, c.sotk, amount, content);
     last = {mabn, ten, amount, content, qr, bank:c.nganhang, acc:c.sotk, accName:c.tentk};
     $('cSvg').classList.remove('muted'); $('cSvg').style.padding = '0'; $('cSvg').innerHTML = qrSvg(qr);
