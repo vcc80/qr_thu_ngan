@@ -35,12 +35,29 @@ td input{font-size:14px;padding:4px 6px}
 .stat{background:#eef3f8;border-radius:8px;padding:12px}
 .stat b{display:block;font-size:22px;color:#0b5394}
 .hidden{display:none!important}
-#display{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;padding:16px;text-align:center}
-#display .amt{font-size:34px;font-weight:700;color:#0b5394;margin:8px 0}
-#display svg{width:min(88vw,420px);height:auto}
-#display .who{font-size:18px;margin:4px 0}
-#display .idle{font-size:22px;color:#667}
-#display .status{position:fixed;bottom:6px;left:0;right:0;font-size:11px;color:#999}
+#display{min-height:100vh;background:#fff;display:flex;justify-content:center}
+.dphone{width:100%;max-width:520px;display:flex;flex-direction:column;min-height:100vh}
+.dtop{padding:16px 20px 10px;text-align:center;border-bottom:4px solid #c8373d}
+.dtop img{height:90px;max-width:80%;object-fit:contain}
+.dtitle{background:#0f6b33;color:#fff;text-align:center;font-weight:700;font-size:18px;padding:10px;letter-spacing:.5px}
+.dqr{text-align:center;padding:14px 0 4px}
+#display .dqr svg{width:min(70vw,300px);height:auto;border:6px solid #0f6b33;border-radius:14px;padding:6px;box-sizing:border-box}
+.dscan{text-align:center;color:#555;font-size:14px}
+.damt{margin:12px 16px 0;background:#fff4f4;border:2px solid #c8373d;border-radius:14px;text-align:center;padding:10px}
+.damt small{color:#c8373d;font-weight:600;font-size:14px}
+.damt b{display:block;font-size:42px;color:#c8373d;line-height:1.15}
+.dnd{margin-top:8px;padding-top:8px;border-top:1px dashed #e7a9ac}
+.dnd span{display:block;font-size:13px;color:#777}
+.dnd code{font-size:17px;font-weight:700;color:#0d3b1e;word-break:break-all}
+.dinfo{margin:12px 16px;border-radius:14px;background:#f1f7f3;padding:10px 16px}
+.drow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #c9dccf;font-size:15px;text-align:right}
+.drow:last-child{border:0}
+.drow span{color:#555;white-space:nowrap;text-align:left}
+.drow b{color:#0d3b1e}
+.dacc{font-size:24px;letter-spacing:1px}
+.dfoot{margin-top:auto;text-align:center;font-size:12px;color:#777;padding:10px}
+#display .idle{font-size:22px;color:#556;text-align:center;padding:60px 20px}
+#display .status{position:fixed;top:2px;right:8px;font-size:11px;color:#999}
 .tapbar{position:fixed;top:0;left:0;right:0;background:#b45309;color:#fff;padding:14px;font-size:18px}
 #printArea{display:none}
 @media print{

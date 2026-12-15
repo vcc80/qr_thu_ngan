@@ -193,7 +193,7 @@ function matchOne(fname, cn, st, txs, from, to){
     const d = t.ngay.split('-'), key = mabn + d[2] + d[1] + d[0].slice(2);
     const avail = st.credits.filter(c => !used.has(c.ref) && c.iso >= t.ngay);
     let c = avail.find(c => c.norm.includes(key) && c.amount === amt), s = 'Đã nhận', note = '';
-    if (!c && mabn.length >= 4){ c = avail.find(c => c.norm.includes(mabn) && c.amount === amt); if (c) note = 'Khớp theo mã BN + số tiền'; }
+    if (!c && mabn.length >= 6){ c = avail.find(c => c.norm.includes(mabn) && c.amount === amt); if (c) note = 'Khớp theo mã BN + số tiền'; }
     if (!c){ c = avail.find(c => c.norm.includes(key)); if (c){ s = 'Lệch tiền'; note = `Về ${fmt(c.amount)}, lệch ${fmt(c.amount - amt)}`; } }
     if (c){ used.add(c.ref); res.push({t, s, note, c}); }
     else if (t.ngay >= from && t.ngay <= to) res.push({t, s:'Chưa thấy', note:'Không thấy trong sổ phụ'});

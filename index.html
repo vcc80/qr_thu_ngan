@@ -14,14 +14,23 @@
 
 <!-- ===== MÀN HÌNH KHÁCH (điện thoại) ===== -->
 <div id="display" class="hidden">
-  <div id="dIdle" class="idle"><span id="dBrand"></span><br><br>Vui lòng chờ thu ngân tạo mã QR…</div>
-  <div id="dQr" class="hidden">
-    <div style="font-weight:600">Quét mã bằng app ngân hàng để thanh toán</div>
-    <div id="dSvg"></div>
-    <div class="amt" id="dAmt"></div>
-    <div class="who" id="dWho"></div>
-    <div class="muted" id="dBank"></div>
-    <div class="content" id="dContent" style="margin-top:6px"></div>
+  <div class="dphone">
+    <div class="dtop"><img src="logo.png" alt="Hệ thống Y khoa Dân Y"></div>
+    <div id="dIdle" class="idle"><span id="dBrand"></span><br>Xin chào quý khách!<br>Vui lòng chờ thu ngân tạo mã QR…</div>
+    <div id="dQr" class="hidden">
+      <div class="dtitle">QUÉT MÃ ĐỂ THANH TOÁN</div>
+      <div class="dqr" id="dSvg"></div>
+      <div class="dscan">Mở app ngân hàng → Quét QR → Xác nhận</div>
+      <div class="damt"><small>SỐ TIỀN THANH TOÁN</small><b id="dAmt"></b>
+        <div class="dnd"><span>Nội dung chuyển khoản</span><code id="dContent"></code></div></div>
+      <div class="dinfo">
+        <div class="drow"><span>Tên tài khoản</span><b id="dAccName"></b></div>
+        <div class="drow"><span>Số tài khoản</span><b id="dAcc" class="dacc"></b></div>
+        <div class="drow"><span>Ngân hàng</span><b id="dBank"></b></div>
+        <div class="drow"><span>Bệnh nhân</span><b id="dWho"></b></div>
+      </div>
+      <div class="dfoot">Vui lòng kiểm tra đúng tên tài khoản nhận trước khi xác nhận chuyển tiền.<br>Cảm ơn quý khách!</div>
+    </div>
   </div>
   <div id="dTap" class="tapbar hidden">Chạm vào màn hình một lần để giữ màn hình luôn sáng</div>
   <div class="status" id="dStatus">Đang kết nối…</div>
@@ -48,8 +57,8 @@
           <div><label>Buổi</label><select id="fBuoi"></select></div>
         </div>
         <form id="frm" autocomplete="off">
-          <label>Mã bệnh nhân</label><input id="fMabn" required>
-          <label>Họ tên bệnh nhân</label><input id="fTen" required>
+          <label>4 số cuối mã bệnh án <span class="warn">*</span></label><input id="fMabn" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="VD: 6100" autofocus>
+          <label>Họ tên bệnh nhân <span class="muted">(không bắt buộc)</span></label><input id="fTen">
           <label>Số tiền (VNĐ)</label><input id="fTien" inputmode="numeric" required>
           <button class="btn" type="submit">Tạo QR &amp; gửi sang điện thoại (Enter)</button>
           <button class="btn sec" type="button" id="bClear">Xoá màn hình khách</button>
@@ -120,7 +129,7 @@ function startDisplay(){
   $('dBrand').textContent = params.get('n') || '';
   if (!topic){ $('dStatus').textContent = 'Thiếu mã kết nối – quét lại mã trong Cài đặt của máy thu ngân.'; return; }
   const es = new EventSource(RELAY + topic + '/sse');
-  es.onopen = () => $('dStatus').textContent = 'Đã kết nối';
+  es.onopen = () => $('dStatus').textContent = '●';
   es.onerror = () => $('dStatus').textContent = 'Mất kết nối, đang thử lại…';
   es.onmessage = ev => {
     try{
@@ -128,8 +137,8 @@ function startDisplay(){
       if (m.clear){ $('dQr').classList.add('hidden'); $('dIdle').classList.remove('hidden'); return; }
       $('dSvg').innerHTML = qrSvg(m.qr);
       $('dAmt').textContent = fmt(m.amount) + ' đ';
-      $('dWho').textContent = m.ten + ' – ' + m.mabn;
-      $('dBank').textContent = m.bank + ' · ' + m.acc + ' · ' + m.accName;
+      $('dWho').textContent = (m.ten ? m.ten + ' – ' : '') + m.mabn;
+      $('dBank').textContent = m.bank; $('dAcc').textContent = m.acc; $('dAccName').textContent = m.accName;
       $('dContent').textContent = m.content;
       $('dIdle').classList.add('hidden'); $('dQr').classList.remove('hidden');
     }catch(e){}
@@ -191,7 +200,7 @@ async function startCashier(){
 
   /* nhập */
   $('fTien').addEventListener('input', e => { const n = e.target.value.replace(/\D/g,''); e.target.value = n ? fmt(n) : ''; preview(); });
-  $('fMabn').addEventListener('input', preview); $('fTen').addEventListener('input', preview);
+  $('fMabn').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); preview(); }); $('fTen').addEventListener('input', preview);
   function preview(){ const c = buildContent($('fMabn').value, $('fTen').value, new Date());
     $('pContent').textContent = c; $('pWarn').classList.toggle('hidden', c.length <= 25); }
 
@@ -201,12 +210,13 @@ async function startCashier(){
     if (!$('fThuNgan').value){ alert('Chọn người thu.'); return; }
     const mabn = $('fMabn').value.trim(), ten = $('fTen').value.trim();
     const amount = parseInt($('fTien').value.replace(/\D/g,''), 10);
-    if (!mabn || !ten || !amount){ alert('Nhập đủ mã BN, họ tên và số tiền.'); return; }
+    if (!/^\d{4}$/.test(mabn)){ alert('Nhập đúng 4 số cuối mã bệnh án.'); $('fMabn').focus(); return; }
+    if (!amount){ alert('Nhập số tiền.'); $('fTien').focus(); return; }
     const c = cn(), now = new Date(), content = buildContent(mabn, ten, now);
     const qr = vietqr(c.bin, c.sotk, amount, content);
     last = {mabn, ten, amount, content, qr, bank:c.nganhang, acc:c.sotk, accName:c.tentk};
     $('cSvg').classList.remove('muted'); $('cSvg').style.padding = '0'; $('cSvg').innerHTML = qrSvg(qr);
-    $('cInfo').innerHTML = `<b>${fmt(amount)} đ</b><br>${esc(ten)} – ${esc(mabn)}<br><span class="content">${content}</span>`;
+    $('cInfo').innerHTML = `<b>${fmt(amount)} đ</b><br>${ten ? esc(ten) + ' – ' : ''}${esc(mabn)}<br><span class="content">${content}</span>`;
     send(last);
     const tx = {id: now.getTime() + '-' + st.quay, thoigian: now.toLocaleString('vi-VN'), ngay: isoDay(now),
       buoi: $('fBuoi').value, chinhanh: st.cn, quay: st.quay, thungan: $('fThuNgan').value,

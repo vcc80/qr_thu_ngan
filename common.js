@@ -35,7 +35,7 @@ const ddmmyy = d => pad(d.getDate()) + pad(d.getMonth()+1) + String(d.getFullYea
 const isoDay = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
 const hhmm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const viDay = iso => iso ? iso.split('-').reverse().join('/') : '';
-function buildContent(mabn, ten, d){ return boDau(mabn) + '_' + ddmmyy(d) + '_' + boDau(ten); }
+function buildContent(mabn, ten, d){ const t = boDau(ten); return boDau(mabn) + '_' + ddmmyy(d) + (t ? '_' + t : ''); }
 function buoiOf(list, time){
   const b = (list||[]).find(x => time >= x.tu && time < x.den) || (list||[]).find(x => time >= x.tu && time <= x.den);
   return b ? b.ten : '';
