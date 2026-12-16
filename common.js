@@ -35,7 +35,14 @@ const ddmmyy = d => pad(d.getDate()) + pad(d.getMonth()+1) + String(d.getFullYea
 const isoDay = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
 const hhmm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
 const viDay = iso => iso ? iso.split('-').reverse().join('/') : '';
-function buildContent(mabn, ten, d){ const t = boDau(ten); return boDau(mabn) + '_' + ddmmyy(d) + (t ? '_' + t : ''); }
+function boDauGach(s){   // giữ khoảng trắng thành dấu _
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
+    .toUpperCase().replace(/[^A-Z0-9 ]/g,' ').trim().replace(/\s+/g,'_');
+}
+function buildContent(mabn, ten, d, them){
+  const t = boDau(ten), x = boDauGach(them);
+  return boDau(mabn) + '_' + ddmmyy(d) + (t ? '_' + t : '') + (x ? '_' + x : '');
+}
 function buoiOf(list, time){
   const b = (list||[]).find(x => time >= x.tu && time < x.den) || (list||[]).find(x => time >= x.tu && time <= x.den);
   return b ? b.ten : '';

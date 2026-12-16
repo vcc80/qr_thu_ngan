@@ -16,6 +16,7 @@
     <button data-tab="tTong" class="on">Tổng quan</button>
     <button data-tab="tDo">Dò sổ phụ</button>
     <button data-tab="tCfg">Cấu hình</button>
+    <button onclick="location.href='theodoi.html'">📊 Theo dõi thao tác</button>
     <button id="bOut">Thoát</button>
   </nav>
 </header>
@@ -67,8 +68,18 @@
   </section>
 </main>
 
+<div id="mLinks" class="modal hidden"><div class="mbox">
+  <b style="font-size:18px">Link quầy: <span id="lkTitle"></span></b>
+  <label>1. Link cho máy tính thu ngân (gửi cho nhân viên quầy)</label>
+  <input id="lkPc" readonly><button class="btn small" style="margin-top:6px" onclick="copyLk('lkPc')">Sao chép</button>
+  <label>2. Link cho điện thoại hiển thị QR của quầy</label>
+  <input id="lkPhone" readonly><button class="btn small" style="margin-top:6px" onclick="copyLk('lkPhone')">Sao chép</button>
+  <div class="qrbox" style="margin-top:10px"><div id="lkQr"></div><span class="muted">Hoặc dùng camera điện thoại quét mã này</span></div>
+  <p class="warn">Link có chứa mã truy cập: chỉ gửi cho nhân viên của quầy, không đăng công khai.</p>
+  <button class="btn sec" onclick="$('mLinks').classList.add('hidden')">Đóng</button>
+</div></div>
 <script>
-let URL_ = ls.get('adminUrl', ''), PASS = '';
+let URL_ = ls.get('adminUrl', ''), PASS = '', KEY = '';
 let dm = {ChiNhanh:[], Quay:[], ThuNgan:[], Buoi:[]};
 const call = body => api(URL_, Object.assign({pass: PASS}, body));
 const sum = rows => rows.reduce((a,t)=>a+Number(t.sotien||0),0);
@@ -228,14 +239,14 @@ $('dSave').onclick = async () => {
 
 /* ================= CẤU HÌNH ================= */
 const CFG = {
-  ChiNhanh: {title:'Chi nhánh', cols:{ma:'Mã CN (VD: CN1)', ten:'Tên chi nhánh', bin:'Mã NH (BIN)', sotk:'Số tài khoản', tentk:'Tên tài khoản (không dấu)', nganhang:'Tên ngân hàng'},
+  ChiNhanh: {title:'Chi nhánh', cols:{ma:'Mã CN (VD: CN1)', ten:'Tên chi nhánh', bin:'Mã NH (BIN)', sotk:'Số tài khoản', tentk:'Tên tài khoản (không dấu)', nganhang:'Tên ngân hàng', ip:'IP nhà mạng (để nhận máy theo dõi)'},
              note:'Mã BIN thường gặp: BIDV 970418 · Vietcombank 970436 · VietinBank 970415 · Agribank 970405 · Techcombank 970407 · MB 970422 · ACB 970416'},
   Quay:     {title:'Quầy thu ngân', cols:{ma:'Mã quầy (VD: Q1)', chinhanh:'Mã CN', ten:'Tên quầy'}},
   ThuNgan:  {title:'Người thu ngân', cols:{ten:'Họ tên', chinhanh:'Mã CN (để trống = mọi CN)'}},
   Buoi:     {title:'Buổi làm việc', cols:{ten:'Tên buổi', tu:'Từ giờ (HH:MM)', den:'Đến giờ (HH:MM)'}}
 };
 async function renderCfg(){
-  call({action:'getKey'}).then(r => $('cKey').textContent = r.key).catch(()=>{});
+  call({action:'getKey'}).then(r => { KEY = r.key; $('cKey').textContent = r.key; drawTable('Quay'); }).catch(()=>{});
   $('cTables').innerHTML = Object.keys(CFG).map(t => `<div class="card"><b>${CFG[t].title}</b>
     ${CFG[t].note ? `<p class="muted">${CFG[t].note}</p>` : ''}<div id="ct_${t}" style="margin-top:8px"></div>
     <button class="btn sec" onclick="addRow('${t}')">+ Thêm dòng</button> <button class="btn" onclick="saveTable('${t}')">Lưu ${CFG[t].title.toLowerCase()}</button></div>`).join('');
@@ -245,7 +256,8 @@ function drawTable(t){
   const cols = Object.keys(CFG[t].cols);
   $('ct_' + t).innerHTML = '<table><tr>' + cols.map(c => `<th>${CFG[t].cols[c]}</th>`).join('') + '<th></th></tr>' +
     dm[t].map((r,i) => '<tr>' + cols.map(c => `<td><input value="${esc(r[c])}" oninput="dm.${t}[${i}].${c}=this.value"></td>`).join('') +
-      `<td><button class="btn sec small" onclick="dm.${t}.splice(${i},1);drawTable('${t}')">Xoá</button></td></tr>`).join('') + '</table>';
+      `<td style="white-space:nowrap">${t==='Quay' && KEY ? `<button class="btn small" onclick="showLinks(${i})">🔗 Link quầy</button> ` : ''}<button class="btn sec small" onclick="dm.${t}.splice(${i},1);drawTable('${t}')">Xoá</button></td></tr>`).join('') + '</table>' +
+    (t==='Quay' ? '<p class="muted">Bấm <b>🔗 Link quầy</b> để lấy link gửi cho quầy (máy tính thu ngân) và link cho điện thoại hiển thị QR. Lưu bảng trước khi lấy link.</p>' : '');
 }
 function addRow(t){ const o = {}; Object.keys(CFG[t].cols).forEach(c => o[c] = ''); dm[t].push(o); drawTable(t); }
 async function saveTable(t){
@@ -254,6 +266,18 @@ async function saveTable(t){
   try{ await call({action:'saveConfig', table:t, rows}); dm[t] = rows; drawTable(t); alert('Đã lưu. Máy thu ngân bấm "Kết nối & tải danh mục" hoặc tải lại trang để cập nhật.'); }
   catch(e){ alert('Lỗi: ' + e.message); }
 }
+const baseUrl = () => location.href.split('#')[0].split('?')[0].replace(/admin\.html$/,'');
+async function showLinks(i){
+  const q = dm.Quay[i]; if (!q.ma || !q.chinhanh){ alert('Nhập mã quầy và mã CN trước.'); return; }
+  if (!dm.ChiNhanh.some(c => c.ma === q.chinhanh)){ alert('Mã CN "' + q.chinhanh + '" chưa có trong bảng Chi nhánh.'); return; }
+  const pc = baseUrl() + '#' + new URLSearchParams({cn:q.chinhanh, q:q.ma, k:KEY, u:URL_}).toString();
+  const ph = baseUrl() + '?display=1#' + await topicOf(KEY, q.chinhanh, q.ma);
+  $('lkTitle').textContent = cnName(q.chinhanh) + ' – ' + (q.ten || q.ma);
+  $('lkPc').value = pc; $('lkPhone').value = ph;
+  $('lkQr').innerHTML = qrSvg(ph); $('lkQr').querySelector('svg').style.width = '200px';
+  $('mLinks').classList.remove('hidden');
+}
+function copyLk(id){ const el = $(id); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } alert('Đã sao chép link.'); }
 const boDauSpace = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toUpperCase().trim();
 </script>
 </body>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theo dõi thao tác – Hệ thống Y khoa Dân Y</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="common.js"></script>
+<link rel="stylesheet" href="style.css">
+<style>
+  .mays{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .may{border:1px solid #d5dbe1;border-radius:10px;padding:12px;background:#fff;position:relative}
+  .may .dot{font-size:18px}
+  .may h3{margin:0 0 4px;font-size:16px}
+  .may .scr{font-size:13px;color:#0f6b33;font-weight:600;min-height:18px}
+  .may .last{font-size:12px;color:#667;word-break:break-word;min-height:16px}
+  .may .nums{display:flex;gap:12px;font-size:12px;color:#445;margin-top:6px}
+  .may.on{border-left:6px solid #2e7d32}.may.idle{border-left:6px solid #f2b200}.may.off{border-left:6px solid #aab;opacity:.75}.may.pause{border-left:6px solid #8e44ad}
+  .may .edit{position:absolute;top:8px;right:8px}
+  .bar{background:#0b5394;height:14px;border-radius:3px;display:inline-block;vertical-align:middle}
+  .seq{font-size:12px;color:#334;max-width:640px}
+  .hl{background:#fff4e5}
+  .legend span{margin-right:14px;font-size:13px}
+  details summary{cursor:pointer;color:#0b5394}
+</style>
+</head>
+<body>
+<header>
+  <h1>Theo dõi thao tác – thời gian thực</h1>
+  <nav id="nav" class="hidden">
+    <button data-tab="tLive" class="on">Máy đang làm việc</button>
+    <button data-tab="tStat">Thống kê &amp; tối ưu</button>
+    <button data-tab="tCfg">Cài đặt theo dõi</button>
+    <button onclick="location.href='admin.html'">← Admin</button>
+  </nav>
+</header>
+<main>
+  <section id="tLogin" class="card" style="max-width:520px;margin:40px auto">
+    <label>Địa chỉ máy chủ (Web app URL)</label><input id="lUrl">
+    <label>Mật khẩu admin</label><input id="lPass" type="password">
+    <button class="btn" id="bLogin">Đăng nhập</button>
+  </section>
+
+  <div id="bar" class="card hidden">
+    <div class="row4">
+      <div><label>Ngày</label><input type="date" id="fFrom"></div>
+      <div><label>Đến ngày</label><input type="date" id="fTo"></div>
+      <div><label>Chi nhánh</label><select id="fCn"></select></div>
+      <div><label>Tự cập nhật</label><select id="fAuto"><option value="30">Mỗi 30 giây</option><option value="60">Mỗi 1 phút</option><option value="0">Tắt</option></select></div>
+    </div>
+    <p class="muted" id="upd" style="margin:8px 0 0"></p>
+  </div>
+
+  <!-- MÁY -->
+  <section id="tLive" class="hidden">
+    <div class="card">
+      <div class="legend"><span>🟢 Đang thao tác</span><span>🟡 Không thao tác &gt; 5 phút</span><span>🟣 Tạm dừng ghi</span><span>⚪ Tắt / mất kết nối &gt; 3 phút</span></div>
+      <div id="liveSum" class="row4" style="margin:12px 0"></div>
+      <div id="mays"></div>
+    </div>
+  </section>
+
+  <!-- THỐNG KÊ -->
+  <section id="tStat" class="hidden">
+    <div class="card"><b>Tổng quan theo máy</b><div id="sMay" style="margin-top:8px"></div></div>
+    <div class="card"><b>⭐ Gợi ý ưu tiên tự động hoá / cải tiến</b>
+      <p class="muted">Các chuỗi thao tác lặp lại, xếp theo tổng thời gian chiếm dụng (số lần × thời gian trung bình). Chuỗi càng cao càng đáng tự động hoá.</p>
+      <div id="sSeq"></div></div>
+    <div class="grid">
+      <div class="card"><b>Thời gian theo màn hình Trinasoft</b><div id="sScr" style="margin-top:8px"></div></div>
+      <div class="card"><b>Thông báo / lỗi hay gặp</b><div id="sMsg" style="margin-top:8px"></div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><b>Làm lại: Sửa / Hủy / Bỏ qua</b><p class="muted">Nhiều lần làm lại thường là dấu hiệu nhập sai hoặc quy trình chưa rõ.</p><div id="sRedo"></div></div>
+      <div class="card"><b>Số lượt theo giờ</b><div id="sHour" style="margin-top:8px"></div></div>
+    </div>
+    <div class="card"><b>⏱ Lượt làm lâu bất thường</b><p class="muted">Lâu hơn gấp đôi thời gian thường gặp của cùng màn hình (và trên 1 phút).</p><div id="sSlow"></div></div>
+    <div class="card"><b>Phần mềm khác ngoài Trinasoft</b><div id="sApp" style="margin-top:8px"></div></div>
+    <div class="card"><button class="btn sec" id="bXlsx">Tải Excel dữ liệu chi tiết</button></div>
+  </section>
+
+  <!-- CÀI ĐẶT -->
+  <section id="tCfg" class="hidden">
+    <div class="card">
+      <b>Tuỳ chọn ghi nhận</b> <span class="muted">(áp dụng cho mọi máy trong vòng 1 phút)</span>
+      <label style="font-weight:400"><input type="checkbox" id="oVal" style="width:auto"> Ghi <b>nội dung ô</b> đã nhập (mã BN, số tiền… – giúp phân tích sâu hơn). <i>Ô mật khẩu luôn không ghi.</i></label>
+      <label style="font-weight:400"><input type="checkbox" id="oApp" style="width:auto"> Ghi <b>phần mềm khác</b> ngoài Trinasoft (tên phần mềm + tiêu đề cửa sổ, không ghi nội dung)</label>
+      <label>Giữ dữ liệu chi tiết (ngày)</label><input type="number" id="oDays" min="3" max="365" style="max-width:140px">
+      <button class="btn" id="bOpts">Lưu tuỳ chọn</button>
+    </div>
+    <div class="card">
+      <b>Cài chương trình ghi nhận lên máy</b>
+      <ol style="line-height:1.7">
+        <li>Bấm <b>Tải file cài đặt</b> → được file <code>CaiDat_GhiNhan.bat</code> (một file dùng cho mọi máy).</li>
+        <li>Chép file sang máy cần theo dõi (USB / Zalo / UltraViewer) → <b>bấm đúp</b>. File tự tải AutoHotkey, cài chạy ngầm và tự chạy khi bật máy. Không cần gõ gì.</li>
+        <li>Khoảng 1 phút sau, máy hiện trong tab <b>Máy đang làm việc</b> với tên Windows của máy. Bấm <b>✏</b> để đặt tên vị trí; chi nhánh được <b>gợi ý theo IP nhà mạng</b>.</li>
+      </ol>
+      <div class="row2"><div><select id="dlCn"></select></div><div><button class="btn" id="bBat" style="margin-top:0">Tải file cài đặt (.bat)</button></div></div>
+      <p class="muted">Nếu Windows hiện "Windows protected your PC": bấm <b>More info → Run anyway</b>. Nếu phần mềm diệt virus chặn, cho phép file này.
+        <br>Muốn cài tay: <a href="#" id="bDl">tải file .ahk</a> (cần cài AutoHotkey v2 trước).</p>
+      <p class="warn">Nên thông báo cho nhân viên biết máy được ghi nhận thao tác để cải tiến quy trình. Biểu tượng chữ H ở khay hệ thống cho biết chương trình đang chạy.</p>
+    </div>
+    <div class="card">
+      <b>Cách 2: Lệnh PowerShell (dán 1 dòng, không cần chép file)</b>
+      <div class="row2" style="margin-top:8px">
+        <div><label>Chi nhánh</label><select id="psCn"></select></div>
+        <div><label style="font-weight:400;margin-top:30px"><input type="checkbox" id="psAn" style="width:auto"> Chạy ẩn (không hiện biểu tượng khay)</label></div>
+      </div>
+      <p class="muted" style="margin:10px 0 2px">Cài / cập nhật – mở <b>PowerShell</b> trên máy con rồi dán:</p>
+      <textarea id="psInstall" readonly rows="3" style="width:100%;font-family:Consolas,monospace;font-size:12px"></textarea>
+      <button class="btn small" onclick="cp('psInstall')">Sao chép lệnh cài</button>
+      <p class="muted" style="margin:10px 0 2px">Gỡ bỏ trên 1 máy – dán vào PowerShell của máy đó:</p>
+      <textarea id="psRemove" readonly rows="2" style="width:100%;font-family:Consolas,monospace;font-size:12px"></textarea>
+      <button class="btn small" onclick="cp('psRemove')">Sao chép lệnh gỡ</button>
+      <p class="warn" id="psAnWarn" style="display:none">Chế độ ẩn: không có biểu tượng khay để tạm dừng/thoát. Chỉ gỡ được bằng lệnh gỡ ở trên. Hãy đảm bảo nhân viên đã được thông báo về việc ghi nhận thao tác.</p>
+    </div>
+  </section>
+</main>
+
+<div id="mMay" class="modal hidden"><div class="mbox">
+  <b style="font-size:18px">Sửa thông tin máy</b>
+  <p class="muted" id="mmId"></p>
+  <label>Tên vị trí</label><input id="mmVitri">
+  <label>Chi nhánh</label><select id="mmCn"></select>
+  <p class="muted" id="mmIp"></p>
+  <label id="mmRemWrap" style="font-weight:400"><input type="checkbox" id="mmRemember" style="width:auto"> Ghi nhớ IP này cho chi nhánh đã chọn (máy mới cùng mạng sẽ tự nhận chi nhánh)</label>
+  <button class="btn" id="mmSave">Lưu</button> <button class="btn sec" onclick="$('mMay').classList.add('hidden')">Huỷ</button>
+  <button class="btn sec" id="mmDel" style="float:right">Xoá máy khỏi danh sách</button>
+</div></div>
+
+<script>
+let URL_ = ls.get('adminUrl', ''), PASS = '', KEY = '', DM = {ChiNhanh:[]}, DATA = {may:[], phien:[]}, timer = 0, editId = '';
+const call = b => api(URL_, Object.assign({pass: PASS}, b));
+const cnName = ma => (DM.ChiNhanh.find(c => c.ma === ma) || {}).ten || ma || '— Chưa gán chi nhánh —';
+const dur = s => { s = Math.round(s); if (s < 60) return s + ' giây'; const m = Math.floor(s/60); if (m < 60) return m + ' phút ' + (s%60 ? s%60 + 's' : ''); return Math.floor(m/60) + ' giờ ' + (m%60) + ' phút'; };
+const parseT = s => { const m = String(s).match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/); return m ? new Date(+m[1], m[2]-1, +m[3], +m[4], +m[5], +m[6]) : null; };
+
+$('lUrl').value = URL_;
+$('bLogin').onclick = async () => {
+  URL_ = $('lUrl').value.trim(); PASS = $('lPass').value;
+  try{
+    const r = await call({action:'config'}); if (!r.admin) throw new Error('Sai mật khẩu admin');
+    DM = r.data; ls.set('adminUrl', URL_);
+    try{ KEY = (await call({action:'getKey'})).key; }catch(e){}
+    $('tLogin').classList.add('hidden'); $('nav').classList.remove('hidden'); $('bar').classList.remove('hidden');
+    $('fFrom').value = $('fTo').value = isoDay(new Date());
+    const o = '<option value="">Tất cả chi nhánh</option>' + DM.ChiNhanh.map(c => `<option value="${esc(c.ma)}">${esc(c.ten)}</option>`).join('');
+    $('fCn').innerHTML = o; $('psCn').innerHTML = '<option value="">Chi nhánh: tự nhận theo IP</option>' + DM.ChiNhanh.map(c => `<option value="${esc(c.ma)}">${esc(c.ten)}</option>`).join('');
+    ['psCn','psAn'].forEach(id => $(id).onchange = psCmd); $('dlCn').innerHTML = '<option value="">Chi nhánh: tự nhận theo IP</option>' + DM.ChiNhanh.map(c => `<option value="${esc(c.ma)}">${esc(c.ten)}</option>`).join('');
+    $('mmCn').innerHTML = '<option value="">(chưa gán)</option>' + DM.ChiNhanh.map(c => `<option value="${esc(c.ma)}">${esc(c.ten)}</option>`).join('');
+    ['fFrom','fTo','fCn'].forEach(id => $(id).onchange = load); $('fAuto').onchange = setAuto;
+    showTab('tLive'); psCmd(); await load(); setAuto();
+  }catch(e){ alert('Không đăng nhập được: ' + e.message); }
+};
+$('lPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('bLogin').click(); });
+document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t){
+  document.querySelectorAll('nav button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
+  ['tLive','tStat','tCfg'].forEach(id => $(id).classList.toggle('hidden', id !== t));
+  $('bar').classList.toggle('hidden', t === 'tCfg');
+}
+function psCmd(){
+  const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+  const an = $('psAn').checked;
+  $('psAnWarn').style.display = an ? 'block' : 'none';
+  const ins = `$env:QR_URL='${URL_}';$env:QR_KEY='${KEY}';$env:QR_CN='${$('psCn').value}';$env:QR_BASE='${base}';$env:QR_AN='${an?1:0}';iwr -useb '${base}install.ps1'|iex`;
+  $('psInstall').value = ins;
+  $('psRemove').value = `iwr -useb '${base}uninstall.ps1'|iex`;
+}
+window.cp = id => { const el = $(id); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } alert('Đã sao chép.'); };
+function setAuto(){ clearInterval(timer); const s = +$('fAuto').value; if (s) timer = setInterval(load, s * 1000); }
+
+async function load(){
+  try{
+    const r = await call({action:'monitor', from:$('fFrom').value, to:$('fTo').value, chinhanh:$('fCn').value});
+    DATA = r; $('upd').textContent = 'Cập nhật lúc ' + r.now.slice(11) + ' · ' + r.phien.length + ' phiên thao tác';
+    $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; if (document.activeElement !== $('oDays')) $('oDays').value = r.opts.giuNgay || 30;
+    renderLive(); renderStat();
+  }catch(e){ $('upd').textContent = '⚠ ' + e.message; }
+}
+
+/* ================= MÁY ĐANG LÀM VIỆC ================= */
+function trangThai(m, now){
+  const t = parseT(m.lancuoi); const age = t ? (now - t) / 1000 : 1e9;
+  if (age > 180) return {c:'off', d:'⚪', t:'Mất kết nối ' + (t ? dur(age) : '')};
+  if (m.ungdung === 'Tạm dừng') return {c:'pause', d:'🟣', t:'Tạm dừng ghi'};
+  if (+m.ranhgiay > 300) return {c:'idle', d:'🟡', t:'Không thao tác ' + dur(+m.ranhgiay)};
+  return {c:'on', d:'🟢', t:'Đang thao tác'};
+}
+function renderLive(){
+  const now = parseT(DATA.now) || new Date();
+  let mays = DATA.may.filter(m => !$('fCn').value || m.chinhanh === $('fCn').value);
+  const st = mays.map(m => ({m, s: trangThai(m, now)}));
+  const cnt = c => st.filter(x => x.s.c === c).length;
+  const box = (l, v) => `<div class="stat">${l}<b>${v}</b></div>`;
+  $('liveSum').innerHTML = box('Tổng số máy', mays.length) + box('🟢 Đang thao tác', cnt('on')) + box('🟡 Không thao tác', cnt('idle')) + box('⚪ Tắt / mất kết nối', cnt('off'));
+  const groups = {};
+  st.forEach(x => (groups[x.m.chinhanh] = groups[x.m.chinhanh] || []).push(x));
+  $('mays').innerHTML = Object.keys(groups).sort().map(cn => `<h3 style="margin:16px 0 8px">${esc(cnName(cn))}</h3><div class="mays">` +
+    groups[cn].sort((a,b) => a.m.vitri.localeCompare(b.m.vitri)).map(({m, s}) => `<div class="may ${s.c}">
+      <button class="btn sec small edit" onclick="editMay('${esc(m.id)}')">✏</button>
+      <h3>${s.d} ${esc(m.vitri || m.tenmay)}</h3>
+      <div class="muted">${esc(s.t)} · ${esc(m.tenmay)}${m.ip ? ' · IP ' + esc(m.ip) : ''}</div>
+      ${!m.chinhanh ? `<div class="warn">Chưa gán chi nhánh${goiY(m) ? ' – gợi ý: <b>' + esc(cnName(goiY(m))) + '</b>' : ''} (bấm ✏)</div>` : ''}
+      <div class="scr">${esc(m.ungdung)}${m.manhinh ? ' – ' + esc(m.manhinh) : ''}</div>
+      <div class="last">${esc(m.thaotaccuoi)}</div>
+      <div class="nums"><span>Lượt hôm nay: <b>${+m.phienhomnay || 0}</b></span><span>Thao tác: <b>${+m.buochomnay || 0}</b></span></div>
+    </div>`).join('') + '</div>').join('') || '<p class="muted">Chưa có máy nào. Vào "Cài đặt theo dõi" để tải chương trình ghi nhận.</p>';
+}
+function goiY(m){       // gợi ý chi nhánh theo IP nhà mạng
+  if (!m.ip) return '';
+  const c = DM.ChiNhanh.find(c => String(c.ip || '').split(/[ ,;]+/).includes(m.ip));
+  if (c) return c.ma;
+  const o = DATA.may.find(x => x.ip === m.ip && x.chinhanh && x.id !== m.id);
+  return o ? o.chinhanh : '';
+}
+window.editMay = id => {
+  const m = DATA.may.find(x => x.id === id); if (!m) return;
+  editId = id; $('mmId').textContent = 'Mã máy: ' + m.id + ' · Tên Windows: ' + m.tenmay;
+  $('mmVitri').value = (m.vitri === m.tenmay ? '' : m.vitri); $('mmVitri').placeholder = 'VD: Thu ngân 1';
+  $('mmCn').value = m.chinhanh || goiY(m);
+  $('mmIp').textContent = m.ip ? 'IP nhà mạng: ' + m.ip + (goiY(m) ? ' → gợi ý: ' + cnName(goiY(m)) : ' (chưa có chi nhánh nào dùng IP này)') : 'Chưa nhận được IP';
+  $('mmRemember').checked = !!m.ip && !goiY(m); $('mmRemWrap').classList.toggle('hidden', !m.ip);
+  $('mMay').classList.remove('hidden'); $('mmVitri').focus();
+};
+$('mmSave').onclick = async () => {
+  const m = DATA.may.find(x => x.id === editId) || {};
+  try{
+    await call({action:'saveMay', id:editId, vitri:$('mmVitri').value.trim() || m.tenmay, chinhanh:$('mmCn').value});
+    if ($('mmRemember').checked && m.ip && $('mmCn').value){       // ghi nhớ IP cho chi nhánh: máy mới cùng IP tự nhận
+      const rows = DM.ChiNhanh.map(c => Object.assign({}, c));
+      const c = rows.find(c => c.ma === $('mmCn').value);
+      const ips = String(c.ip || '').split(/[ ,;]+/).filter(Boolean);
+      if (!ips.includes(m.ip)){ ips.push(m.ip); c.ip = ips.join(', '); await call({action:'saveConfig', table:'ChiNhanh', rows}); DM.ChiNhanh = rows; }
+    }
+    $('mMay').classList.add('hidden'); load();
+  }
+  catch(e){ alert(e.message); }
+};
+$('mmDel').onclick = async () => {
+  if (!confirm('Xoá máy này khỏi danh sách? (Nếu máy còn chạy chương trình, nó sẽ tự hiện lại.)')) return;
+  try{ await call({action:'saveMay', id:editId, xoa:true}); $('mMay').classList.add('hidden'); load(); } catch(e){ alert(e.message); }
+};
+
+/* ================= THỐNG KÊ ================= */
+const mayName = id => { const m = DATA.may.find(x => x.id === id); return m ? (m.vitri || m.tenmay) : id; };
+const median = a => { if (!a.length) return 0; const s = a.slice().sort((x,y)=>x-y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h-1] + s[h]) / 2; };
+function normSeq(c){                 // gộp các bước lặp liền nhau để nhóm chuỗi giống nhau
+  const a = String(c).split(' › ').map(x => x.replace(/^Thông báo: .*/, 'Thông báo'));
+  const out = []; a.forEach(x => { if (out.length && out[out.length-1].s === x) out[out.length-1].n++; else out.push({s:x, n:1}); });
+  return out.map(o => o.n > 1 ? o.s + ' (lặp)' : o.s).join(' › ');
+}
+function tbl(head, rows){ return rows.length ? '<table><tr>' + head.map(h => `<th${/^(Số|TB|Tổng|Lần|Thời)/.test(h) ? ' class="num"' : ''}>${h}</th>`).join('') + '</tr>' + rows.map(r => '<tr>' + r.map((v,i) => `<td${/^(Số|TB|Tổng|Lần|Thời)/.test(head[i]) ? ' class="num"' : ''}>${v}</td>`).join('') + '</tr>').join('') + '</table>' : '<span class="muted">Chưa có dữ liệu.</span>'; }
+function bars(list, max){ return list.map(([k, v, lbl]) => `<div style="margin:3px 0"><span style="display:inline-block;width:42%">${esc(k)}</span><span class="bar" style="width:${Math.max(2, 45 * v / (max||1))}%"></span> <span class="muted">${lbl}</span></div>`).join('') || '<span class="muted">Chưa có dữ liệu.</span>'; }
+
+function renderStat(){
+  const P = DATA.phien.map(p => Object.assign({}, p, {giay: +p.giay || 0, sobuoc: +p.sobuoc || 0}));
+  const T = P.filter(p => p.ungdung === 'Trinasoft');
+  const L = T.filter(p => p.sobuoc > 0);                // lượt có thao tác
+  // theo máy
+  const bym = {};
+  P.forEach(p => { const o = bym[p.may] = bym[p.may] || {tri:0, khac:0, luot:0, buoc:0, tg:[]}; if (p.ungdung === 'Trinasoft'){ o.tri += p.giay; if (p.sobuoc){ o.luot++; o.buoc += p.sobuoc; o.tg.push(p.giay); } } else o.khac += p.giay; });
+  $('sMay').innerHTML = tbl(['Máy','Chi nhánh','Thời gian Trinasoft','Thời gian phần mềm khác','Số lượt','TB / lượt','TB thao tác / lượt'],
+    Object.keys(bym).map(id => { const o = bym[id], m = DATA.may.find(x => x.id === id) || {};
+      return [esc(mayName(id)), esc(cnName(m.chinhanh)), dur(o.tri), dur(o.khac), o.luot, o.luot ? dur(o.tri / o.luot) : '–', o.luot ? (o.buoc / o.luot).toFixed(1) : '–']; }));
+  // chuỗi lặp lại
+  const g = {};
+  L.forEach(p => { const k = p.manhinh + '||' + normSeq(p.chuoi); const o = g[k] = g[k] || {n:0, t:0, may:new Set(), scr:p.manhinh, seq:normSeq(p.chuoi), steps:0}; o.n++; o.t += p.giay; o.may.add(p.may); o.steps += p.sobuoc; });
+  const seqs = Object.values(g).filter(o => o.n >= 2).sort((a,b) => b.t - a.t).slice(0, 15);
+  $('sSeq').innerHTML = tbl(['#','Màn hình','Chuỗi thao tác','Số lần','TB / lần','Tổng thời gian','Số máy'],
+    seqs.map((o,i) => [i+1, esc(o.scr), `<div class="seq">${esc(o.seq)}</div>`, o.n, dur(o.t / o.n), '<b>' + dur(o.t) + '</b>', o.may.size]));
+  // màn hình
+  const sc = {}; T.forEach(p => sc[p.manhinh] = (sc[p.manhinh] || 0) + p.giay);
+  const scl = Object.entries(sc).sort((a,b) => b[1]-a[1]).slice(0, 12);
+  $('sScr').innerHTML = bars(scl.map(([k,v]) => [k || '(không rõ)', v, dur(v)]), scl.length ? scl[0][1] : 1);
+  // thông báo
+  const ms = {}; P.forEach(p => String(p.thongbao).split(' | ').filter(Boolean).forEach(x => { const k = x.replace(/^Thông báo:\s*/,''); ms[k] = (ms[k] || 0) + 1; }));
+  $('sMsg').innerHTML = tbl(['Nội dung thông báo','Số lần'], Object.entries(ms).sort((a,b) => b[1]-a[1]).slice(0, 12).map(([k,v]) => [esc(k), v]));
+  // làm lại
+  const rd = {}; L.forEach(p => { const o = rd[p.may] = rd[p.may] || {Sửa:0, Hủy:0, 'Bỏ qua':0, luot:0}; o.luot++; ['Sửa','Hủy','Bỏ qua'].forEach(k => { const n = (String(p.chuoi).match(new RegExp('Nút ' + k + '(?![a-zà-ỹ])', 'g')) || []).length; o[k] += n; }); });
+  $('sRedo').innerHTML = tbl(['Máy','Sửa','Hủy','Bỏ qua','Số lượt','Tỉ lệ làm lại'], Object.keys(rd).map(id => { const o = rd[id], s = o['Sửa'] + o['Hủy'] + o['Bỏ qua'];
+    return [esc(mayName(id)), o['Sửa'], o['Hủy'], o['Bỏ qua'], o.luot, `<span class="${s / (o.luot||1) > .15 ? 'warn' : ''}">${o.luot ? Math.round(100 * s / o.luot) : 0}%</span>`]; }));
+  // theo giờ
+  const hr = {}; L.forEach(p => { const h = String(p.batdau).slice(0,2); hr[h] = (hr[h] || 0) + 1; });
+  const hl = Object.keys(hr).sort().map(h => [h + ':00', hr[h], hr[h] + ' lượt']);
+  $('sHour').innerHTML = bars(hl, Math.max(1, ...Object.values(hr)));
+  // lâu bất thường
+  const med = {}; L.forEach(p => (med[p.manhinh] = med[p.manhinh] || []).push(p.giay));
+  Object.keys(med).forEach(k => med[k] = median(med[k]));
+  const slow = L.filter(p => p.giay > 60 && p.giay > 2 * med[p.manhinh]).sort((a,b) => b.giay - a.giay).slice(0, 20);
+  $('sSlow').innerHTML = tbl(['Ngày','Giờ','Máy','Màn hình','Thời gian','Thường gặp','Số thao tác','Chi tiết'],
+    slow.map(p => [viDay(p.ngay), p.batdau, esc(mayName(p.may)), esc(p.manhinh), '<b>' + dur(p.giay) + '</b>', dur(med[p.manhinh]), p.sobuoc,
+      `<details><summary>Xem</summary><div class="seq">${esc(p.chitiet || p.chuoi)}${p.thongbao ? '<br><span class="warn">' + esc(p.thongbao) + '</span>' : ''}</div></details>`]));
+  // phần mềm khác
+  const ap = {}; P.filter(p => p.ungdung !== 'Trinasoft' && p.ungdung).forEach(p => ap[p.ungdung] = (ap[p.ungdung] || 0) + p.giay);
+  const apl = Object.entries(ap).sort((a,b) => b[1]-a[1]).slice(0, 12);
+  $('sApp').innerHTML = bars(apl.map(([k,v]) => [k, v, dur(v)]), apl.length ? apl[0][1] : 1);
+}
+$('bXlsx').onclick = () => exportXlsx(`TheoDoi_${$('fFrom').value}_${$('fTo').value}.xlsx`, `DỮ LIỆU THAO TÁC ${viDay($('fFrom').value)} – ${viDay($('fTo').value)}`,
+  ['Ngày','Máy','Chi nhánh','Phần mềm','Màn hình','Bắt đầu','Kết thúc','Số giây','Số thao tác','Chuỗi thao tác','Thông báo','Chi tiết'],
+  DATA.phien.map(p => [viDay(p.ngay), mayName(p.may), cnName(p.chinhanh), p.ungdung, p.manhinh, p.batdau, p.ketthuc, +p.giay, +p.sobuoc, p.chuoi, p.thongbao, p.chitiet]));
+
+/* ================= CÀI ĐẶT ================= */
+$('bOpts').onclick = async () => {
+  try{ await call({action:'saveOpts', opts:{tt_giaTriO: $('oVal').checked ? 1 : 0, tt_phanMemKhac: $('oApp').checked ? 1 : 0, tt_giuNgay: +$('oDays').value || 30}}); alert('Đã lưu. Các máy nhận tuỳ chọn mới trong vòng 1 phút.'); }
+  catch(e){ alert(e.message); }
+};
+$('oDays').value = 30;
+const PS = `$ErrorActionPreference = 'Stop'
+try {
+  $D = Join-Path $env:APPDATA 'QRTheoDoi'; New-Item -ItemType Directory -Force $D | Out-Null
+  Write-Host 'Dang cai chuong trinh ghi nhan thao tac...'
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  $exe = Join-Path $D 'AutoHotkey64.exe'
+  $i1 = $c.IndexOf('EXE-' + 'BEGIN'); $i2 = $c.IndexOf('EXE-' + 'END')
+  if ($i1 -gt 0 -and $i2 -gt $i1) {          # AutoHotkey v2 đóng gói sẵn trong file .bat
+    Write-Host 'Dang giai nen AutoHotkey v2...'
+    $b64 = $c.Substring($i1 + 9, $i2 - $i1 - 9) -replace '[^A-Za-z0-9+/=]', ''
+    Get-Process AutoHotkey64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+    [IO.File]::WriteAllBytes($exe, [Convert]::FromBase64String($b64))
+  }
+  if (!(Test-Path $exe)) {
+    $pf = Join-Path $env:ProgramFiles 'AutoHotkey\\v2\\AutoHotkey64.exe'
+    if (Test-Path $pf) { Copy-Item $pf $exe }
+    else {
+      Write-Host 'Dang tai AutoHotkey v2...'
+      $z = Join-Path $env:TEMP 'ahk-v2.zip'; $x = Join-Path $env:TEMP 'ahk-v2'
+      Invoke-WebRequest 'https://www.autohotkey.com/download/ahk-v2.zip' -OutFile $z -UseBasicParsing
+      Expand-Archive $z $x -Force
+      Copy-Item (Join-Path $x 'AutoHotkey64.exe') $exe -Force
+    }
+  }
+  $tmp = Join-Path $D 'tpl.ahk'
+  Invoke-WebRequest '__BASE__ghi_quy_trinh.ahk' -OutFile $tmp -UseBasicParsing
+  $t = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8)
+  $t = $t.Replace('{{URL}}', '__URL__').Replace('{{KEY}}', '__KEY__').Replace('{{CN}}', '__CN__')
+  $ahk = Join-Path $D 'GhiNhanThaoTac.ahk'
+  [IO.File]::WriteAllText($ahk, $t, (New-Object Text.UTF8Encoding $true)); Remove-Item $tmp
+  $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'GhiNhanThaoTac.lnk'
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+  $s.TargetPath = $exe; $s.Arguments = '"' + $ahk + '"'; $s.WorkingDirectory = $D; $s.Save()
+  Start-Process $exe -ArgumentList ('"' + $ahk + '"')
+  Write-Host ''; Write-Host 'CAI DAT XONG. Bieu tuong chu H xanh o goc phai thanh taskbar.' -ForegroundColor Green
+  Start-Sleep 5
+} catch { Write-Host ('LOI: ' + $_.Exception.Message) -ForegroundColor Red; Read-Host 'Nhan Enter de dong' }
+`;
+async function exeB64(){
+  const buf = new Uint8Array(await (await fetch('AutoHotkey64.exe', {cache:'no-store'})).arrayBuffer());
+  if (buf.length < 100000 || buf[0] !== 0x4D || buf[1] !== 0x5A) throw new Error('Không tải được AutoHotkey64.exe từ trang');
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin).match(/.{1,100}/g).join('\r\n');
+}
+$('bBat').onclick = async () => {
+  if (!KEY){ alert('Chưa lấy được mã truy cập.'); return; }
+  const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
+  const ps = PS.replace('__BASE__', base).replace('__URL__', URL_).replace('__KEY__', KEY).replace('__CN__', $('dlCn').value);
+  $('bBat').disabled = true; $('bBat').textContent = 'Đang tạo file…';
+  let exe = '';
+  try{ exe = await exeB64(); }catch(e){ if (!confirm(e.message + '\nVẫn tạo file cài đặt (máy con sẽ tự tải AutoHotkey từ Internet)?')){ $('bBat').disabled = false; $('bBat').textContent = 'Tải file cài đặt (.bat)'; return; } }
+  const bat = ['@echo off', 'title Cai dat ghi nhan thao tac', 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[IO.File]::ReadAllText(\'%~f0\'); iex $c.Substring($c.LastIndexOf(\'#PS\'+\'-START\'))"', 'exit /b',
+    ...(exe ? [':: EXE-BEGIN', exe, ':: EXE-END'] : []), '#PS-START', ps].join('\r\n').replace(/\r?\n/g, '\r\n');
+  $('bBat').disabled = false; $('bBat').textContent = 'Tải file cài đặt (.bat)';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bat], {type:'application/octet-stream'}));
+  a.download = 'CaiDat_GhiQuyTrinh' + ($('dlCn').value ? '_' + boDau($('dlCn').value) : '') + '.bat'; a.click();
+};
+$('bDl').onclick = async (ev) => {
+  ev && ev.preventDefault();
+  if (!KEY){ alert('Chưa lấy được mã truy cập.'); return; }
+  try{
+    const tpl = (await (await fetch('ghi_quy_trinh.ahk', {cache:'no-store'})).text()).replace(/^\uFEFF/, '');
+    const txt = tpl.replace('{{URL}}', URL_).replace('{{KEY}}', KEY).replace('{{CN}}', $('dlCn').value);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + txt], {type:'text/plain'}));
+    a.download = 'GhiQuyTrinh_' + boDau($('dlCn').value) + '.ahk'; a.click();
+  }catch(e){ alert('Không tải được: ' + e.message); }
+};
+</script>
+</body>
+</html>

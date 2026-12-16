@@ -43,11 +43,32 @@
   <nav>
     <button data-tab="tNhap" class="on">Tạo QR</button>
     <button data-tab="tBuoi">Tổng hợp buổi</button>
-    <button data-tab="tCaiDat">Cài đặt</button>
+    <button data-tab="tCaiDat" id="navSetup" class="hidden">Cài đặt</button>
+    <button id="bWho" type="button">👤 <span id="whoName">Chọn tên</span></button>
+    <button id="bPhone" type="button">📱 Điện thoại</button>
+    <button id="bAhk" type="button" title="Tải phím tắt F9 đọc dữ liệu từ Trinasoft">⌨ Phím tắt F9</button>
+    <button id="bHelp" type="button">❓ Hướng dẫn</button>
   </nav>
 </header>
 <main>
   <div id="netWarn" class="card warnbox hidden"></div>
+  <div id="noLink" class="card warnbox hidden" style="font-size:17px">
+    Trang này chưa được gán quầy.<br>Vui lòng mở bằng <b>link quầy</b> do quản lý gửi (qua Zalo/email).
+  </div>
+
+  <div id="help" class="card help hidden">
+    <button class="btn sec small" style="float:right" onclick="$('help').classList.add('hidden')">Đóng ✕</button>
+    <b style="font-size:18px">Hướng dẫn nhanh</b>
+    <ol>
+      <li><b>Chọn tên của bạn</b> (nút 👤 trên cùng). Lần đầu chưa có tên thì bấm <b>"+ Thêm tên của tôi"</b>.</li>
+      <li>Gõ <b>4 số cuối mã bệnh án</b> → (tuỳ chọn) họ tên, nội dung thêm → gõ <b>số tiền</b> → bấm <b>Enter</b>.</li>
+      <li>Mã QR hiện trên <b>điện thoại của quầy</b>. Mời khách mở app ngân hàng và <b>quét mã</b>.</li>
+      <li>Khi tiền về tài khoản, bấm <b>"Đã nhận"</b> ở danh sách bên dưới (nếu được giao kiểm tra).</li>
+      <li><b>Dùng Trinasoft?</b> Bấm <b>⌨ Phím tắt F9</b> (cài 1 lần). Sau đó ở màn hình thu tiền Trinasoft bấm <b>F9</b> là QR tự tạo, không cần gõ.</li>
+      <li><b>Cuối buổi:</b> vào tab <b>Tổng hợp buổi</b> → chọn buổi → <b>In bàn giao</b> hoặc <b>Tải file Excel</b> nộp kế toán.</li>
+    </ol>
+    <p class="muted">Điện thoại chưa hiện QR? Bấm <b>📱 Điện thoại</b> và dùng camera điện thoại quét mã kết nối. Khách quét lỗi? Bấm <b>"Gửi lại sang điện thoại"</b>.</p>
+  </div>
 
   <section id="tNhap">
     <div class="grid">
@@ -59,6 +80,7 @@
         <form id="frm" autocomplete="off">
           <label>4 số cuối mã bệnh án <span class="warn">*</span></label><input id="fMabn" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="VD: 6100" autofocus>
           <label>Họ tên bệnh nhân <span class="muted">(không bắt buộc)</span></label><input id="fTen">
+          <label>Nội dung thêm <span class="muted">(không bắt buộc – ghép sau họ tên)</span></label><input id="fThem" placeholder="VD: tien thuoc">
           <label>Số tiền (VNĐ)</label><input id="fTien" inputmode="numeric" required>
           <button class="btn" type="submit">Tạo QR &amp; gửi sang điện thoại (Enter)</button>
           <button class="btn sec" type="button" id="bClear">Xoá màn hình khách</button>
@@ -116,6 +138,20 @@
 </main>
 </div>
 
+<div id="mWho" class="modal hidden"><div class="mbox">
+  <b style="font-size:18px">Bạn là ai?</b>
+  <p class="muted">Chọn tên của bạn để bắt đầu thu tiền.</p>
+  <div id="whoList" class="wholist"></div>
+  <div id="addBox" class="hidden"><label>Họ tên của bạn</label><input id="newName" placeholder="VD: Nguyễn Thị Hoa">
+    <button class="btn" id="bAddSave" type="button">Lưu tên</button> <button class="btn sec" type="button" onclick="$('addBox').classList.add('hidden')">Huỷ</button></div>
+  <button class="btn sec" id="bAddName" type="button">+ Thêm tên của tôi</button>
+</div></div>
+<div id="mPhone" class="modal hidden"><div class="mbox qrbox">
+  <b style="font-size:18px">Kết nối điện thoại của quầy</b>
+  <p class="muted">Mở camera điện thoại → quét mã dưới đây → mở link hiện ra. Chỉ cần làm 1 lần.</p>
+  <div id="phoneQr"></div><p class="muted" style="word-break:break-all" id="phoneUrl"></p>
+  <button class="btn" type="button" onclick="$('mPhone').classList.add('hidden')">Đóng</button>
+</div></div>
 <div id="printArea"></div>
 
 <script>
@@ -165,6 +201,13 @@ function startDisplay(){
 async function startCashier(){
   $('cashier').classList.remove('hidden');
   let st = ls.get('st', {url:'', key:'', cn:'', quay:''});        // cài đặt máy
+  // Link quầy do admin gửi: index.html#cn=..&q=..&k=..&u=..
+  const hp = new URLSearchParams(location.hash.slice(1));
+  if (hp.get('cn') && hp.get('q') && hp.get('k') && hp.get('u')){
+    st = {url: hp.get('u'), key: hp.get('k'), cn: hp.get('cn'), quay: hp.get('q')};
+    ls.set('st', st);
+  }
+  if (params.has('setup')) $('navSetup').classList.remove('hidden');
   let dm = ls.get('dm', {ChiNhanh:[], Quay:[], ThuNgan:[], Buoi:[]}); // danh mục (cache)
   let pending = ls.get('pending', []);                             // giao dịch chưa gửi được lên máy chủ
   let topic = '', last = null, todayRows = [];
@@ -188,7 +231,7 @@ async function startCashier(){
   }
   function fillSelectors(){
     const tn = dm.ThuNgan.filter(t => !t.chinhanh || t.chinhanh === st.cn).map(t => ({v:t.ten, t:t.ten}));
-    opts($('fThuNgan'), tn, ls.get('lastTN', ''));
+    opts($('fThuNgan'), tn, ls.get('lastTN_' + st.cn + '_' + st.quay, ''));
     opts($('bThuNgan'), tn, '', 'Tất cả');
     const bu = dm.Buoi.map(b => ({v:b.ten, t:`${b.ten} (${b.tu}–${b.den})`}));
     opts($('fBuoi'), bu, buoiOf(dm.Buoi, hhmm(new Date())));
@@ -196,13 +239,12 @@ async function startCashier(){
     const q = dm.Quay.find(x => x.ma === st.quay && x.chinhanh === st.cn);
     $('hTitle').textContent = ready() ? `${cn().ten} – ${q ? q.ten : st.quay}` : 'QR chuyển khoản – Thu ngân';
   }
-  $('fThuNgan').onchange = () => ls.set('lastTN', $('fThuNgan').value);
 
   /* nhập */
   $('fTien').addEventListener('input', e => { const n = e.target.value.replace(/\D/g,''); e.target.value = n ? fmt(n) : ''; preview(); });
-  $('fMabn').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); preview(); }); $('fTen').addEventListener('input', preview);
-  function preview(){ const c = buildContent($('fMabn').value, $('fTen').value, new Date());
-    $('pContent').textContent = c; $('pWarn').classList.toggle('hidden', c.length <= 25); }
+  $('fMabn').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g,'').slice(0,4); preview(); }); $('fTen').addEventListener('input', preview); $('fThem').addEventListener('input', preview);
+  function preview(){ const c = buildContent($('fMabn').value, $('fTen').value, new Date(), $('fThem').value);
+    $('pContent').textContent = $('fMabn').value ? c : '—'; $('pWarn').classList.toggle('hidden', c.length <= 25); }
 
   $('frm').onsubmit = async e => {
     e.preventDefault();
@@ -212,7 +254,7 @@ async function startCashier(){
     const amount = parseInt($('fTien').value.replace(/\D/g,''), 10);
     if (!/^\d{4}$/.test(mabn)){ alert('Nhập đúng 4 số cuối mã bệnh án.'); $('fMabn').focus(); return; }
     if (!amount){ alert('Nhập số tiền.'); $('fTien').focus(); return; }
-    const c = cn(), now = new Date(), content = buildContent(mabn, ten, now);
+    const c = cn(), now = new Date(), content = buildContent(mabn, ten, now, $('fThem').value);
     if (!/^\d{6}$/.test(String(c.bin).trim()) || !/^\d{6,19}$/.test(String(c.sotk).trim())){
       alert(`Cấu hình chi nhánh "${c.ten}" sai: mã ngân hàng (BIN) phải là 6 số, VD BIDV = 970418; số tài khoản phải là số thật.\nHiện tại: BIN = "${c.bin}", STK = "${c.sotk}". Báo admin sửa trong Cấu hình → Chi nhánh.`);
       return;
@@ -314,6 +356,73 @@ async function startCashier(){
       ['STT','Ngày','Thời gian','Buổi','Người thu','Mã BN','Họ tên','Nội dung CK','Số tiền','Trạng thái'], rows);
   };
 
+  /* chọn người thu */
+  const tnKey = () => 'lastTN_' + st.cn + '_' + st.quay;
+  const staff = () => dm.ThuNgan.filter(t => !t.chinhanh || t.chinhanh === st.cn).map(t => t.ten);
+  function setWho(name){
+    ls.set(tnKey(), name); ls.set('lastTN', name);
+    fillSelectors(); $('fThuNgan').value = name; $('whoName').textContent = name || 'Chọn tên';
+    $('mWho').classList.add('hidden'); $('fMabn').focus();
+  }
+  function openWho(){
+    const list = staff();
+    $('whoList').innerHTML = list.length ? list.map(n => `<button class="btn sec" type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('') : '<span class="muted">Chưa có tên nào. Bấm "+ Thêm tên của tôi".</span>';
+    $('whoList').querySelectorAll('button').forEach(b => b.onclick = () => setWho(b.dataset.n));
+    $('addBox').classList.add('hidden'); $('mWho').classList.remove('hidden');
+  }
+  $('bWho').onclick = openWho;
+  $('fThuNgan').onchange = () => setWho($('fThuNgan').value);
+  $('bAddName').onclick = () => { $('addBox').classList.remove('hidden'); $('newName').focus(); };
+  $('bAddSave').onclick = async () => {
+    const n = $('newName').value.trim().replace(/\s+/g,' ');
+    if (n.length < 2){ alert('Nhập họ tên.'); return; }
+    try{
+      await api(st.url, {action:'addThuNgan', key:st.key, ten:n, chinhanh:st.cn});
+      await loadCfg(st.url, st.key);
+    }catch(e){ dm.ThuNgan.push({ten:n, chinhanh:st.cn}); alert('Chưa lưu được tên lên máy chủ (' + e.message + '), tạm dùng trên máy này.'); }
+    $('newName').value = ''; setWho(n);
+  };
+
+  /* điện thoại & hướng dẫn */
+  $('bPhone').onclick = () => {
+    if (!ready()) return;
+    const url = location.origin + location.pathname + '?display=1#' + topic;
+    $('phoneQr').innerHTML = qrSvg(url); $('phoneQr').querySelector('svg').style.width = '240px';
+    $('phoneUrl').textContent = url; $('mPhone').classList.remove('hidden');
+  };
+  $('bHelp').onclick = () => $('help').classList.toggle('hidden');
+
+  /* Phím tắt F9 Trinasoft: tải file AutoHotkey đã gắn mã quầy */
+  $('bAhk').onclick = async () => {
+    if (!ready()) return;
+    try{
+      const tpl = await (await fetch('quet_qr_f9.ahk', {cache:'no-store'})).text();
+      const blob = new Blob(['\uFEFF' + tpl.replace(/^\uFEFF/,'').replace('{{TOPIC}}', topic)], {type:'text/plain'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = 'QuetQR_F9_' + boDau(st.cn) + '_' + boDau(st.quay) + '.ahk'; a.click();
+      alert('Đã tải file phím tắt.\n1. Cài AutoHotkey v2 (autohotkey.com) nếu máy chưa có.\n2. Bấm đúp file vừa tải (nên chép vào Desktop).\n3. Trong Trinasoft, ở màn hình thu tiền bấm F9 → QR tự tạo ở trang này.\n(Để trang này luôn mở.)');
+    }catch(e){ alert('Không tải được: ' + e.message); }
+  };
+  // Nhận dữ liệu từ phím tắt F9
+  let esIn = null;
+  function listenIn(){
+    if (esIn) esIn.close();
+    if (!topic) return;
+    esIn = new EventSource(RELAY + topic + '-in/sse');
+    esIn.onmessage = ev => {
+      try{
+        const m = JSON.parse(JSON.parse(ev.data).message);
+        const ma = String(m.mabn || '').replace(/\D/g,'').slice(-4);
+        if (ma.length !== 4 || !m.amount) return;
+        showTab('tNhap');
+        if (!$('fThuNgan').value){ openWho(); alert('Chọn tên người thu rồi bấm F9 lại.'); return; }
+        $('fMabn').value = ma; $('fTen').value = m.ten || ''; $('fTien').value = fmt(m.amount); preview();
+        $('frm').requestSubmit();
+        window.focus();
+      }catch(e){}
+    };
+  }
+
   /* cài đặt */
   function fillCnQuay(){
     opts($('sCn'), dm.ChiNhanh.map(c => ({v:c.ma, t:`${c.ten} – ${c.sotk}`})), st.cn);
@@ -345,10 +454,17 @@ async function startCashier(){
   async function init(){
     if (st.url && st.key){ try{ await loadCfg(st.url, st.key); }catch(e){} }
     topic = ready() ? await topicOf(st.key, st.cn, st.quay) : '';
-    fillSelectors(); loadToday(); flush();
+    fillSelectors(); loadToday(); flush(); listenIn();
   }
   await init();
-  if (!ready()) showTab('tCaiDat'); else $('fMabn').focus();
+  if (!ready()){
+    if (params.has('setup')) showTab('tCaiDat');
+    else { $('noLink').classList.remove('hidden'); $('tNhap').classList.add('hidden'); document.querySelector('nav').classList.add('hidden'); }
+  } else {
+    if (!ls.get('helpSeen', false)){ $('help').classList.remove('hidden'); ls.set('helpSeen', true); }
+    const me = ls.get(tnKey(), '');
+    if (me && staff().includes(me)) setWho(me); else openWho();
+  }
   // tự chuyển buổi khi qua giờ (thu ngân vẫn chọn tay được)
   let autoBuoi = buoiOf(dm.Buoi, hhmm(new Date()));
   setInterval(() => { const b = buoiOf(dm.Buoi, hhmm(new Date())); if (b && b !== autoBuoi){ autoBuoi = b; $('fBuoi').value = b; } }, 60000);
