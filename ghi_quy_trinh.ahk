@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v19 - 17/12 08:45"
+PHIENBAN := "v20 - 17/12 09:00"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -336,8 +336,12 @@ KetThucPhien(lydo := "", giuManHinh := false) {
 ; ---------- gửi lên máy chủ (không chặn bàn phím/chuột) ----------
 GuiDuLieu(dongBo := false) {
   global http, sending
-  if (IsSet(sending) && sending)
-    return
+  if (IsSet(sending) && sending) {
+    if (A_TickCount - sending.t > 45000)      ; kẹt quá lâu -> bỏ qua, gửi lại
+      sending := 0, SetTimer(KiemTraGui, 0)
+    else
+      return
+  }
   live := cur ? cur : {app: "", scr: ""}
   batch := []
   loop Min(queue.Length, 300)
@@ -396,6 +400,8 @@ KiemTraGui() {
         }
       }
     }
+  } catch {
+    SetTimer KiemTraGui, 0      ; gặp lỗi khi đọc phản hồi -> dừng chờ, cho gửi lại
   }
   sending := 0
 }
