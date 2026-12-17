@@ -184,7 +184,7 @@ async function load(){
 /* ================= MÁY ĐANG LÀM VIỆC ================= */
 function trangThai(m, now){
   const age = m.ageSec != null ? +m.ageSec : (parseT(m.lancuoi) ? (now - parseT(m.lancuoi)) / 1000 : 1e9);
-  if (age > 180) return {c:'off', d:'⚪', t:'Mất kết nối ' + (t ? dur(age) : '')};
+  if (age > 180) return {c:'off', d:'⚪', t:'Mất kết nối ' + (age < 1e8 ? dur(age) : '')};
   if (m.ungdung === 'Tạm dừng') return {c:'pause', d:'🟣', t:'Tạm dừng ghi'};
   if (+m.ranhgiay > 300) return {c:'idle', d:'🟡', t:'Không thao tác ' + dur(+m.ranhgiay)};
   return {c:'on', d:'🟢', t:'Đang thao tác'};
