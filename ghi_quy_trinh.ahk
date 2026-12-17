@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v21 - 17/12 22:15"
+PHIENBAN := "v22 - 17/12 22:25"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -22,6 +22,18 @@ BoQuaLoi(e, mode) {
   global loiCuoi := FormatTime(, "HH:mm:ss") " (lỗi:" ln " " m ")"
   try FileAppend FormatTime(, "yyyy-MM-dd HH:mm:ss") "`t" ln "`t" m "`n", A_AppData "\QRTheoDoi\loi.txt", "UTF-8"
   return 1        ; chặn hộp lỗi, giữ chương trình chạy tiếp
+}
+
+GHI_NHATKY := true     ; đặt false để tắt nhật ký
+Log(msg) {
+  if !GHI_NHATKY
+    return
+  try {
+    f := A_AppData "\QRTheoDoi\nhatky.txt"
+    if (FileExist(f) && FileGetSize(f) > 300000)
+      FileDelete f
+    FileAppend FormatTime(, "HH:mm:ss") "  " msg "`n", f, "UTF-8"
+  }
 }
 
 INI := A_AppData "\QRTheoDoi\may.ini"
@@ -66,6 +78,7 @@ SetTimer GuiDuLieu, 60000          ; gửi mỗi 60 giây (KHÔNG đặt timer t
 SetTimer GuiLanDau, -5000          ; gửi lần đầu sau 5 giây (dùng hàm riêng để không đè timer trên)
 SetTimer LayIP, 600000
 LayIP()
+Log("=== KHOI DONG " PHIENBAN " | may=" MAY_ID " | vitri=" VITRI " | cn=" CHINHANH " ===")
 
 GuiLanDau(*) {
   SetTimer GuiLanDau, 0            ; chỉ chạy một lần
@@ -341,6 +354,7 @@ KetThucPhien(lydo := "", giuManHinh := false) {
 ; ---------- gửi lên máy chủ (không chặn bàn phím/chuột) ----------
 GuiDuLieu(dongBo := false) {
   global http, sending
+  Log("GuiDuLieu: queue=" queue.Length (IsSet(sending)&&sending ? " (dang cho phan hoi)" : ""))
   if (IsSet(sending) && sending) {
     if (A_TickCount - sending.t > 45000)      ; kẹt quá lâu -> bỏ qua, gửi lại
       sending := 0, SetTimer(KiemTraGui, 0)
@@ -369,12 +383,14 @@ GuiDuLieu(dongBo := false) {
     http.SetTimeouts(5000, 5000, 15000, 15000)
     http.SetRequestHeader("Content-Type", "text/plain; charset=utf-8")
     http.Send(js)
+    Log("  -> da gui " StrLen(js) " ky tu, cho phan hoi...")
     sending := {n: batch.Length, t: A_TickCount}
     if dongBo
       KiemTraGui()
     else
       SetTimer KiemTraGui, 500
-  } catch {
+  } catch as e {
+    Log("  !! LOI khi gui: " (IsObject(e) ? e.Message : e))
     sending := 0
   }
 }
@@ -384,12 +400,15 @@ KiemTraGui() {
     return SetTimer(KiemTraGui, 0)
   try {
     if !http.WaitForResponse(0) {
-      if (A_TickCount - sending.t > 30000)
+      if (A_TickCount - sending.t > 30000) {
+        Log("  !! het gio cho phan hoi (30s) - may chu khong tra loi")
         sending := 0, SetTimer(KiemTraGui, 0)
+      }
       return
     }
     SetTimer KiemTraGui, 0
     r := http.ResponseText
+    Log("  <- phan hoi: " SubStr(r, 1, 60))
     if InStr(r, '"ok":true') {
       DOITEN := 0
       if sending.n
