@@ -97,6 +97,7 @@
         <li>Khoảng 1 phút sau, máy hiện trong tab <b>Máy đang làm việc</b> với tên Windows của máy. Bấm <b>✏</b> để đặt tên vị trí; chi nhánh được <b>gợi ý theo IP nhà mạng</b>.</li>
       </ol>
       <div class="row2"><div><select id="dlCn"></select></div><div><button class="btn" id="bBat" style="margin-top:0">Tải file cài đặt (.bat)</button></div></div>
+      <label style="font-weight:400;margin-top:6px"><input type="checkbox" id="anBat" style="width:auto"> Chạy ẩn (không hiện biểu tượng H ở khay)</label>
       <p class="muted">Nếu Windows hiện "Windows protected your PC": bấm <b>More info → Run anyway</b>. Nếu phần mềm diệt virus chặn, cho phép file này.
         <br>Muốn cài tay: <a href="#" id="bDl">tải file .ahk</a> (cần cài AutoHotkey v2 trước).</p>
       <p class="warn">Nên thông báo cho nhân viên biết máy được ghi nhận thao tác để cải tiến quy trình. Biểu tượng chữ H ở khay hệ thống cho biết chương trình đang chạy.</p>
@@ -182,7 +183,7 @@ async function load(){
 
 /* ================= MÁY ĐANG LÀM VIỆC ================= */
 function trangThai(m, now){
-  const t = parseT(m.lancuoi); const age = t ? (now - t) / 1000 : 1e9;
+  const age = m.ageSec != null ? +m.ageSec : (parseT(m.lancuoi) ? (now - parseT(m.lancuoi)) / 1000 : 1e9);
   if (age > 180) return {c:'off', d:'⚪', t:'Mất kết nối ' + (t ? dur(age) : '')};
   if (m.ungdung === 'Tạm dừng') return {c:'pause', d:'🟣', t:'Tạm dừng ghi'};
   if (+m.ranhgiay > 300) return {c:'idle', d:'🟡', t:'Không thao tác ' + dur(+m.ranhgiay)};
@@ -354,7 +355,7 @@ async function exeB64(){
 $('bBat').onclick = async () => {
   if (!KEY){ alert('Chưa lấy được mã truy cập.'); return; }
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
-  const ps = PS.replace('__BASE__', base).replace('__URL__', URL_).replace('__KEY__', KEY).replace('__CN__', $('dlCn').value).replace('__AN__', $('psAn').checked ? '1' : '');
+  const ps = PS.replace('__BASE__', base).replace('__URL__', URL_).replace('__KEY__', KEY).replace('__CN__', $('dlCn').value).replace('__AN__', $('anBat').checked ? '1' : '');
   $('bBat').disabled = true; $('bBat').textContent = 'Đang tạo file…';
   let exe = '';
   try{ exe = await exeB64(); }catch(e){ if (!confirm(e.message + '\nVẫn tạo file cài đặt (máy con sẽ tự tải AutoHotkey từ Internet)?')){ $('bBat').disabled = false; $('bBat').textContent = 'Tải file cài đặt (.bat)'; return; } }
@@ -369,7 +370,7 @@ $('bDl').onclick = async (ev) => {
   if (!KEY){ alert('Chưa lấy được mã truy cập.'); return; }
   try{
     const tpl = (await (await fetch('ghi_quy_trinh.ahk', {cache:'no-store'})).text()).replace(/^\uFEFF/, '');
-    const txt = tpl.replace('{{URL}}', URL_).replace('{{KEY}}', KEY).replace('{{CN}}', $('dlCn').value).replace('{{AN}}', $('psAn').checked ? '1' : '');
+    const txt = tpl.replace('{{URL}}', URL_).replace('{{KEY}}', KEY).replace('{{CN}}', $('dlCn').value).replace('{{AN}}', $('anBat').checked ? '1' : '');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + txt], {type:'text/plain'}));
     a.download = 'GhiQuyTrinh_' + boDau($('dlCn').value) + '.ahk'; a.click();
   }catch(e){ alert('Không tải được: ' + e.message); }
