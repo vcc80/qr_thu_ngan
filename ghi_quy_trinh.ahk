@@ -13,6 +13,14 @@ CHINHANH := "{{CN}}"
 PHIENBAN := "1.0"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
+; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
+loiCuoi := ""
+OnError(BoQuaLoi)
+BoQuaLoi(e, mode) {
+  global loiCuoi := FormatTime(, "HH:mm:ss") " (lỗi: " (IsObject(e) ? e.Message : e) ")"
+  return 1        ; chặn hộp lỗi, giữ chương trình chạy tiếp
+}
+
 INI := A_AppData "\QRTheoDoi\may.ini"
 DirCreate A_AppData "\QRTheoDoi"
 MAY_ID := IniRead(INI, "may", "id", "")
@@ -78,7 +86,7 @@ LayIP() {          ; IP công cộng của nhà mạng -> gợi ý chi nhánh
   try {
     r := ComObject("WinHttp.WinHttpRequest.5.1")
     r.Open("GET", "https://api.ipify.org", false)
-    try r.Option(9) := 2688    ; bật TLS 1.0/1.1/1.2 (cần cho Windows 7)
+    try r.Option[9] := 2688    ; bật TLS 1.0/1.1/1.2 (cần cho Windows 7)
     r.SetTimeouts(3000, 3000, 3000, 3000), r.Send()
     if RegExMatch(r.ResponseText, "^\d+\.\d+\.\d+\.\d+$")
       IP := r.ResponseText
@@ -333,7 +341,7 @@ GuiDuLieu(dongBo := false) {
     batch.Push(queue[A_Index])
   js := '{"action":"agent","key":"' J(KEY) '","may":{"id":"' J(MAY_ID) '","vitri":"' J(VITRI) '","chinhanh":"' J(CHINHANH) '","tenmay":"' J(A_ComputerName) '","phienban":"' PHIENBAN '","doiten":' DOITEN ',"ip":"' IP '"},'
      . '"live":{"ungdung":"' J(paused ? "Tạm dừng" : live.app) '","manhinh":"' J(live.scr) '","ranhgiay":' Round(A_TimeIdlePhysical / 1000)
-     . ',"thaotaccuoi":"' J(lastAction) '","phienhomnay":' phienHomNay ',"buochomnay":' buocHomNay '},"phien":['
+     . ',"thaotaccuoi":"' J(loiCuoi != "" ? lastAction " " loiCuoi : lastAction) '","phienhomnay":' phienHomNay ',"buochomnay":' buocHomNay '},"phien":['
   for i, p in batch {
     js .= (i > 1 ? "," : "") "{"
     first := true
@@ -345,7 +353,7 @@ GuiDuLieu(dongBo := false) {
   try {
     http := ComObject("WinHttp.WinHttpRequest.5.1")
     http.Open("POST", URL, !dongBo)
-    try http.Option(9) := 2688    ; bật TLS 1.0/1.1/1.2 (cần cho Windows 7)
+    try http.Option[9] := 2688    ; bật TLS 1.0/1.1/1.2 (cần cho Windows 7)
     http.SetTimeouts(5000, 5000, 15000, 15000)
     http.SetRequestHeader("Content-Type", "text/plain; charset=utf-8")
     http.Send(js)
