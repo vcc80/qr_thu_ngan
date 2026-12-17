@@ -89,3 +89,13 @@ Trang Theo dõi → Cài đặt theo dõi → mục **Cách 2**: chọn chi nhá
 - **Chạy ẩn**: không có biểu tượng khay. Chỉ gỡ được bằng lệnh gỡ.
 - **Gỡ bỏ / tắt**: dán **lệnh gỡ** (`iwr -useb '<base>/uninstall.ps1'|iex`) vào PowerShell của máy đó — dừng chương trình, xoá khỏi khởi động, xoá thư mục %APPDATA%\QRTheoDoi.
 - **Tạm tắt 1 lần (không gỡ):** `Get-CimInstance Win32_Process -Filter "Name='AutoHotkey64.exe'" | ? { $_.CommandLine -like '*GhiNhanThaoTac*' } | % { Stop-Process $_.ProcessId -Force }`
+
+## Máy Windows 7 (cài tay)
+
+Lệnh PowerShell và file .bat KHÔNG chạy trên Win 7 (PowerShell quá cũ). Cài tay:
+1. Tải **AutoHotkey v2** từ autohotkey.com (file AutoHotkey_2.x_setup.exe), cài bình thường (tự chọn 32/64-bit).
+2. Trên trang Theo dõi → Cài đặt theo dõi → chọn chi nhánh → bấm **tải file .ahk** (dòng "Muốn cài tay"). File đã điền sẵn máy chủ + mã + chi nhánh.
+3. Bấm đúp file .ahk để chạy (biểu tượng H ở khay). Lần đầu gõ tên vị trí máy.
+4. Tự chạy khi bật máy: Windows+R → `shell:startup` → chép file .ahk vào.
+
+Lưu ý TLS: Win 7 cần có bản cập nhật TLS 1.2 (KB3140245) để gửi dữ liệu lên Google. Máy Win 7 đã cập nhật đầy đủ thường đã có. Nếu máy hiện trong danh sách nhưng không cập nhật số liệu, chạy Windows Update rồi thử lại.

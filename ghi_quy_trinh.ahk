@@ -77,7 +77,9 @@ LayIP() {          ; IP công cộng của nhà mạng -> gợi ý chi nhánh
   global IP
   try {
     r := ComObject("WinHttp.WinHttpRequest.5.1")
-    r.Open("GET", "https://api.ipify.org", false), r.SetTimeouts(3000, 3000, 3000, 3000), r.Send()
+    r.Open("GET", "https://api.ipify.org", false)
+    try r.Option(9) := 2688    ; bật TLS 1.0/1.1/1.2 (cần cho Windows 7)
+    r.SetTimeouts(3000, 3000, 3000, 3000), r.Send()
     if RegExMatch(r.ResponseText, "^\d+\.\d+\.\d+\.\d+$")
       IP := r.ResponseText
   }
@@ -343,6 +345,7 @@ GuiDuLieu(dongBo := false) {
   try {
     http := ComObject("WinHttp.WinHttpRequest.5.1")
     http.Open("POST", URL, !dongBo)
+    try http.Option(9) := 2688    ; bật TLS 1.0/1.1/1.2 (cần cho Windows 7)
     http.SetTimeouts(5000, 5000, 15000, 15000)
     http.SetRequestHeader("Content-Type", "text/plain; charset=utf-8")
     http.Send(js)

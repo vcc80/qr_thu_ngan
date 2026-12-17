@@ -369,7 +369,7 @@ $('bDl').onclick = async (ev) => {
   if (!KEY){ alert('Chưa lấy được mã truy cập.'); return; }
   try{
     const tpl = (await (await fetch('ghi_quy_trinh.ahk', {cache:'no-store'})).text()).replace(/^\uFEFF/, '');
-    const txt = tpl.replace('{{URL}}', URL_).replace('{{KEY}}', KEY).replace('{{CN}}', $('dlCn').value);
+    const txt = tpl.replace('{{URL}}', URL_).replace('{{KEY}}', KEY).replace('{{CN}}', $('dlCn').value).replace('{{AN}}', '');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + txt], {type:'text/plain'}));
     a.download = 'GhiQuyTrinh_' + boDau($('dlCn').value) + '.ahk'; a.click();
   }catch(e){ alert('Không tải được: ' + e.message); }
