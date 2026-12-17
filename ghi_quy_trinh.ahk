@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v20 - 17/12 09:00"
+PHIENBAN := "v21 - 17/12 22:15"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -62,10 +62,15 @@ if (AN != "1")
 TrayTip "Máy " VITRI " đang ghi nhận thao tác để cải tiến quy trình.", "Ghi nhận thao tác"
 
 SetTimer Poll, 1000
-SetTimer GuiDuLieu, 60000
-SetTimer GuiDuLieu, -5000
+SetTimer GuiDuLieu, 60000          ; gửi mỗi 60 giây (KHÔNG đặt timer thứ 2 cho GuiDuLieu, sẽ bị đè!)
+SetTimer GuiLanDau, -5000          ; gửi lần đầu sau 5 giây (dùng hàm riêng để không đè timer trên)
 SetTimer LayIP, 600000
 LayIP()
+
+GuiLanDau(*) {
+  SetTimer GuiLanDau, 0            ; chỉ chạy một lần
+  GuiDuLieu()
+}
 
 ~LButton Up:: SetTimer GhiClick, -60
 ~Enter:: GhiPhim("Enter")
