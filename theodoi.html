@@ -201,7 +201,7 @@ function renderLive(){
     groups[cn].sort((a,b) => a.m.vitri.localeCompare(b.m.vitri)).map(({m, s}) => `<div class="may ${s.c}">
       <button class="btn sec small edit" onclick="editMay('${esc(m.id)}')">✏</button>
       <h3>${s.d} ${esc(m.vitri || m.tenmay)}</h3>
-      <div class="muted">${esc(s.t)} · ${esc(m.tenmay)}${m.ip ? ' · IP ' + esc(m.ip) : ''}</div>
+      <div class="muted">${esc(s.t)} · ${esc(m.tenmay)}${m.ip ? ' · IP ' + esc(m.ip) : ''}${m.phienban ? ' · <b style="color:#0f6b33">'+esc(m.phienban)+'</b>' : ' · <span class="warn">bản cũ (chưa rõ)</span>'}</div>
       ${!m.chinhanh ? `<div class="warn">Chưa gán chi nhánh${goiY(m) ? ' – gợi ý: <b>' + esc(cnName(goiY(m))) + '</b>' : ''} (bấm ✏)</div>` : ''}
       <div class="scr">${esc(m.ungdung)}${m.manhinh ? ' – ' + esc(m.manhinh) : ''}</div>
       <div class="last">${esc(m.thaotaccuoi)}</div>
