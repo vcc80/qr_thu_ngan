@@ -17,7 +17,10 @@ AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng kha
 loiCuoi := ""
 OnError(BoQuaLoi)
 BoQuaLoi(e, mode) {
-  global loiCuoi := FormatTime(, "HH:mm:ss") " (lỗi: " (IsObject(e) ? e.Message : e) ")"
+  m := IsObject(e) ? e.Message : e
+  ln := IsObject(e) ? " dòng " e.Line : ""
+  global loiCuoi := FormatTime(, "HH:mm:ss") " (lỗi:" ln " " m ")"
+  try FileAppend FormatTime(, "yyyy-MM-dd HH:mm:ss") "`t" ln "`t" m "`n", A_AppData "\QRTheoDoi\loi.txt", "UTF-8"
   return 1        ; chặn hộp lỗi, giữ chương trình chạy tiếp
 }
 
