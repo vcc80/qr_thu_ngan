@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v23 - 18/12 ghiphim"
+PHIENBAN := "v24 - 18/12 chitiet"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -55,7 +55,8 @@ if (VITRI = "")
   VITRI := A_ComputerName
 IP := ""
 
-OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false
+OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false, OPT_CHITIET := false
+winSeen := Map()
 goBuffer := "", goOcuaBuffer := 0
 paused := false
 queue := []            ; các phiên đã kết thúc, chờ gửi
@@ -186,6 +187,7 @@ Poll() {
       KetThucPhien("rảnh")
     return
   }
+  TheoDoiCuaSo()
   hwnd := WinExist("A")
   if !hwnd
     return
@@ -289,7 +291,7 @@ TheoDoiO(main) {
     try v := ControlGetText(focusH)
     if (v != focusVal) {
       ghi := OPT_GIATRI ? (focusVal != "" ? focusVal " -> " v : v) : ""   ; giá trị TRƯỚC -> SAU khi sửa
-      ThemBuoc("Nhập [" focusLbl "]", false, ghi)
+      ThemBuoc("Nhập [" focusLbl "]" (OPT_CHITIET ? DinhDanh(focusH, main) : ""), false, ghi)
     }
   }
   focusH := h, focusVal := "", focusLbl := ""
@@ -318,6 +320,45 @@ NhanCua(h) {          ; nhãn gần nhất bên trái cùng hàng
   return best != "" ? Trim(RegExReplace(best, "\s*:\s*$")) : "ô " RegExReplace(WinGetClass(h), "WindowsForms10\.|\.app.*")
 }
 
+; Vòng đời cửa sổ Trinasoft: mở / đóng / thời gian (bật OPT_CHITIET)
+TheoDoiCuaSo() {
+  global winSeen
+  if !OPT_CHITIET
+    return
+  curSet := Map()
+  for h in WinGetList("ahk_exe Trinasoft.exe") {
+    if !DllCall("IsWindowVisible", "Ptr", h)
+      continue
+    tt := ""
+    try tt := WinGetTitle(h)
+    curSet[h] := tt
+    if !winSeen.Has(h) {
+      winSeen[h] := { title: tt, t0: A_TickCount }
+      ThemBuoc("Mở cửa sổ [" SubStr(tt, 1, 80) "]")
+    }
+  }
+  for h, info in winSeen.Clone() {
+    if !curSet.Has(h) {
+      giay := Round((A_TickCount - info.t0) / 1000)
+      ThemBuoc("Đóng cửa sổ [" SubStr(info.title, 1, 80) "] sau " giay "s")
+      winSeen.Delete(h)
+    }
+  }
+}
+
+; Mã định danh ô/nút để nhắm khi tự động hoá: ClassNN + vị trí trong cửa sổ
+DinhDanh(ctl, win) {
+  if !OPT_CHITIET
+    return ""
+  out := ""
+  try {
+    cn := ControlGetClassNN(ctl, win)
+    ControlGetPos &x, &y, &w, &hh, ctl, win
+    out := " {" cn " @" x "," y " " w "x" hh "}"
+  }
+  return out
+}
+
 GhiClick() {
   if paused
     return
@@ -326,12 +367,13 @@ GhiClick() {
     if !win || WinGetProcessName(win) != "Trinasoft.exe" || !ctl
       return
     c := WinGetClass(ctl), t := Trim(StrReplace(ControlGetText(ctl), "&"))
+    id := DinhDanh(ctl, win)
     if InStr(c, "BUTTON") || c = "Button"
-      ThemBuoc("Nút " t, LaHopThoai(win, WinGetClass(win), WinGetTitle(win)))
+      ThemBuoc("Nút " t id, LaHopThoai(win, WinGetClass(win), WinGetTitle(win)))
     else if (t = "toolStrip1" || InStr(c, "Window.8") && t = "")
-      ThemBuoc("Bấm thanh công cụ/bảng")
+      ThemBuoc("Bấm thanh công cụ/bảng" id)
     else if InStr(c, "COMBOBOX")
-      ThemBuoc("Mở danh sách [" NhanCua(ctl) "]")
+      ThemBuoc("Mở danh sách [" NhanCua(ctl) "]" id)
   }
 }
 GhiPhim(k) {
@@ -451,6 +493,7 @@ KiemTraGui() {
       OPT_GIATRI := !InStr(r, '"giaTriO":false')
       OPT_KHAC := !InStr(r, '"phanMemKhac":false')
       OPT_PHIM := InStr(r, '"ghiPhim":true') > 0
+      OPT_CHITIET := InStr(r, '"chiTiet":true') > 0
       if RegExMatch(r, '"vitri":"((?:[^"\\]|\\.)*)"', &m) && m[1] != "" {
         v := UnJ(m[1])
         if (v != VITRI) {
