@@ -178,10 +178,14 @@ function setAuto(){ clearInterval(timer); const s = +$('fAuto').value; if (s) ti
 async function load(){
   try{
     const r = await call({action:'monitor', from:$('fFrom').value, to:$('fTo').value, chinhanh:$('fCn').value});
-    DATA = r; $('upd').textContent = 'Cập nhật lúc ' + r.now.slice(11) + ' · ' + r.phien.length + ' phiên thao tác';
-    $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; $('oPhim').checked = !!r.opts.ghiPhim; $('oChiTiet').checked = !!r.opts.chiTiet;
-    $('phimWarn').style.display = r.opts.ghiPhim ? 'block' : 'none';
-    if (document.activeElement !== $('oDays')) $('oDays').value = r.opts.giuNgay || 30;
+    DATA = r; $('upd').innerHTML = 'Cập nhật lúc ' + esc(r.now.slice(11)) + ' · ' + r.phien.length + ' phiên thao tác'
+      + (r.ver ? ' · Máy chủ: <b>' + esc(r.ver) + '</b>' : ' · <span class=\'warn\'>Máy chủ bản cũ (chưa có version)</span>')
+      + ' · Ghi: ' + (r.opts.giaTriO?'nội dung ':'') + (r.opts.ghiPhim?'phím ':'') + (r.opts.chiTiet?'chi-tiết ':'') + (!r.opts.giaTriO&&!r.opts.ghiPhim&&!r.opts.chiTiet?'(cơ bản)':'');
+    if ($('tCfg').classList.contains('hidden')) {   // chỉ đồng bộ tùy chọn khi KHÔNG đang ở tab Cài đặt (tránh tự bỏ tích)
+      $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; $('oPhim').checked = !!r.opts.ghiPhim; $('oChiTiet').checked = !!r.opts.chiTiet;
+      $('phimWarn').style.display = r.opts.ghiPhim ? 'block' : 'none';
+      $('oDays').value = r.opts.giuNgay || 30;
+    }
     renderLive(); renderStat();
   }catch(e){ $('upd').textContent = '⚠ ' + e.message; }
 }
