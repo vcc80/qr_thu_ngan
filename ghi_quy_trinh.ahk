@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v22 - 17/12 22:25"
+PHIENBAN := "v23 - 18/12 ghiphim"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -36,8 +36,15 @@ Log(msg) {
   }
 }
 
-INI := A_AppData "\QRTheoDoi\may.ini"
 DirCreate A_AppData "\QRTheoDoi"
+; Chặn chạy nhầm FILE MẪU chưa điền thông tin
+if (InStr(URL, "{{") || InStr(KEY, "{{")) {
+  try FileAppend FormatTime(, "HH:mm:ss") "  !! File MAU chua dien thong tin - hay tai file .ahk tu trang Theo doi`n", A_AppData "\QRTheoDoi\nhatky.txt", "UTF-8"
+  if (AN != "1")
+    MsgBox "Day la FILE MAU, chua dien dia chi may chu.`n`nHay vao trang Theo doi -> Cai dat theo doi -> bam 'tai file .ahk' (hoac dung file .bat) de co file da dien san.", "Ghi nhan thao tac", "Icon!"
+  ExitApp
+}
+INI := A_AppData "\QRTheoDoi\may.ini"
 MAY_ID := IniRead(INI, "may", "id", "")
 if (MAY_ID = "") {
   MAY_ID := A_ComputerName "-" Random(100000, 999999)
@@ -48,7 +55,8 @@ if (VITRI = "")
   VITRI := A_ComputerName
 IP := ""
 
-OPT_GIATRI := true, OPT_KHAC := true
+OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false
+goBuffer := "", goOcuaBuffer := 0
 paused := false
 queue := []            ; các phiên đã kết thúc, chờ gửi
 cur := 0               ; phiên hiện tại
@@ -83,6 +91,28 @@ Log("=== KHOI DONG " PHIENBAN " | may=" MAY_ID " | vitri=" VITRI " | cn=" CHINHA
 GuiLanDau(*) {
   SetTimer GuiLanDau, 0            ; chỉ chạy một lần
   GuiDuLieu()
+}
+
+; Ghi phím gõ (tuỳ chọn OPT_PHIM): CHỈ trong Trinasoft, KHÔNG ghi ô mật khẩu
+ihook := InputHook("V")           ; V = không chặn phím, chỉ nghe
+ihook.OnChar := PhimChar
+ihook.Start()
+PhimChar(ih, c) {
+  global goBuffer, goOcuaBuffer, focusH
+  if (!OPT_PHIM || paused)
+    return
+  if !WinActive("ahk_exe Trinasoft.exe")
+    return
+  if (focusH = 0)                 ; focusH=0 nghĩa là ô mật khẩu / không phải ô nhập -> bỏ
+    return
+  goBuffer .= c, goOcuaBuffer := focusH
+}
+FlushPhim() {
+  global goBuffer
+  if (goBuffer != "") {
+    ThemBuoc("Gõ", false, goBuffer)
+    goBuffer := ""
+  }
 }
 
 ~LButton Up:: SetTimer GhiClick, -60
@@ -253,11 +283,14 @@ TheoDoiO(main) {
   try h := ControlGetFocus(main)
   if (h = focusH)
     return
+  FlushPhim()
   if focusH {
     v := ""
     try v := ControlGetText(focusH)
-    if (v != focusVal)
-      ThemBuoc("Nhập [" focusLbl "]", false, OPT_GIATRI ? v : "")
+    if (v != focusVal) {
+      ghi := OPT_GIATRI ? (focusVal != "" ? focusVal " -> " v : v) : ""   ; giá trị TRƯỚC -> SAU khi sửa
+      ThemBuoc("Nhập [" focusLbl "]", false, ghi)
+    }
   }
   focusH := h, focusVal := "", focusLbl := ""
   if !h
@@ -302,8 +335,10 @@ GhiClick() {
   }
 }
 GhiPhim(k) {
-  if !paused && WinActive("ahk_exe Trinasoft.exe")
+  if !paused && WinActive("ahk_exe Trinasoft.exe") {
+    FlushPhim()
     ThemBuoc("Phím " k)
+  }
 }
 
 ThemBuoc(s, laThongBao := false, giaTri := "") {
@@ -415,6 +450,7 @@ KiemTraGui() {
         queue.RemoveAt(1, Min(sending.n, queue.Length))
       OPT_GIATRI := !InStr(r, '"giaTriO":false')
       OPT_KHAC := !InStr(r, '"phanMemKhac":false')
+      OPT_PHIM := InStr(r, '"ghiPhim":true') > 0
       if RegExMatch(r, '"vitri":"((?:[^"\\]|\\.)*)"', &m) && m[1] != "" {
         v := UnJ(m[1])
         if (v != VITRI) {

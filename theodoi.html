@@ -86,6 +86,8 @@
       <b>Tuỳ chọn ghi nhận</b> <span class="muted">(áp dụng cho mọi máy trong vòng 1 phút)</span>
       <label style="font-weight:400"><input type="checkbox" id="oVal" style="width:auto"> Ghi <b>nội dung ô</b> đã nhập (mã BN, số tiền… – giúp phân tích sâu hơn). <i>Ô mật khẩu luôn không ghi.</i></label>
       <label style="font-weight:400"><input type="checkbox" id="oApp" style="width:auto"> Ghi <b>phần mềm khác</b> ngoài Trinasoft (tên phần mềm + tiêu đề cửa sổ, không ghi nội dung)</label>
+      <label style="font-weight:400"><input type="checkbox" id="oPhim" style="width:auto"> Ghi <b>toàn bộ phím gõ trong Trinasoft</b> (để tìm quy luật nhập liệu phục vụ tự động hoá). <i>Chỉ trong Trinasoft, ô mật khẩu luôn không ghi.</i></label>
+      <p class="warn" id="phimWarn" style="display:none">⚠ Đang bật ghi phím gõ: dữ liệu nhập (mã BN, chẩn đoán, số tiền…) sẽ được lưu. Chỉ dùng để phân tích quy trình, và hãy thông báo cho nhân viên. Phân tích xong nên tắt lại.</p>
       <label>Giữ dữ liệu chi tiết (ngày)</label><input type="number" id="oDays" min="3" max="365" style="max-width:140px">
       <button class="btn" id="bOpts">Lưu tuỳ chọn</button>
     </div>
@@ -176,7 +178,9 @@ async function load(){
   try{
     const r = await call({action:'monitor', from:$('fFrom').value, to:$('fTo').value, chinhanh:$('fCn').value});
     DATA = r; $('upd').textContent = 'Cập nhật lúc ' + r.now.slice(11) + ' · ' + r.phien.length + ' phiên thao tác';
-    $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; if (document.activeElement !== $('oDays')) $('oDays').value = r.opts.giuNgay || 30;
+    $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; $('oPhim').checked = !!r.opts.ghiPhim;
+    $('phimWarn').style.display = r.opts.ghiPhim ? 'block' : 'none';
+    if (document.activeElement !== $('oDays')) $('oDays').value = r.opts.giuNgay || 30;
     renderLive(); renderStat();
   }catch(e){ $('upd').textContent = '⚠ ' + e.message; }
 }
@@ -304,19 +308,18 @@ $('bXlsx').onclick = () => exportXlsx(`TheoDoi_${$('fFrom').value}_${$('fTo').va
 
 /* ================= CÀI ĐẶT ================= */
 $('bOpts').onclick = async () => {
-  try{ await call({action:'saveOpts', opts:{tt_giaTriO: $('oVal').checked ? 1 : 0, tt_phanMemKhac: $('oApp').checked ? 1 : 0, tt_giuNgay: +$('oDays').value || 30}}); alert('Đã lưu. Các máy nhận tuỳ chọn mới trong vòng 1 phút.'); }
+  try{ await call({action:'saveOpts', opts:{tt_giaTriO: $('oVal').checked ? 1 : 0, tt_phanMemKhac: $('oApp').checked ? 1 : 0, tt_ghiPhim: $('oPhim').checked ? 1 : 0, tt_giuNgay: +$('oDays').value || 30}}); alert('Đã lưu. Các máy nhận tuỳ chọn mới trong vòng 1 phút.'); }
   catch(e){ alert(e.message); }
 };
 $('oDays').value = 30;
+$('oPhim').onchange = () => $('phimWarn').style.display = $('oPhim').checked ? 'block' : 'none';
 const PS = `$ErrorActionPreference = 'Stop'
 try {
   $D = Join-Path $env:APPDATA 'QRTheoDoi'; New-Item -ItemType Directory -Force $D | Out-Null
-  Write-Host 'Dang cai chuong trinh ghi nhan thao tac...'
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   $exe = Join-Path $D 'AutoHotkey64.exe'
   $i1 = $c.IndexOf('EXE-' + 'BEGIN'); $i2 = $c.IndexOf('EXE-' + 'END')
-  if ($i1 -gt 0 -and $i2 -gt $i1) {          # AutoHotkey v2 đóng gói sẵn trong file .bat
-    Write-Host 'Dang giai nen AutoHotkey v2...'
+  if ($i1 -gt 0 -and $i2 -gt $i1) {
     $b64 = $c.Substring($i1 + 9, $i2 - $i1 - 9) -replace '[^A-Za-z0-9+/=]', ''
     Get-Process AutoHotkey64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
     [IO.File]::WriteAllBytes($exe, [Convert]::FromBase64String($b64))
@@ -325,7 +328,6 @@ try {
     $pf = Join-Path $env:ProgramFiles 'AutoHotkey\\v2\\AutoHotkey64.exe'
     if (Test-Path $pf) { Copy-Item $pf $exe }
     else {
-      Write-Host 'Dang tai AutoHotkey v2...'
       $z = Join-Path $env:TEMP 'ahk-v2.zip'; $x = Join-Path $env:TEMP 'ahk-v2'
       Invoke-WebRequest 'https://www.autohotkey.com/download/ahk-v2.zip' -OutFile $z -UseBasicParsing
       Expand-Archive $z $x -Force
@@ -341,10 +343,10 @@ try {
   $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'GhiNhanThaoTac.lnk'
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
   $s.TargetPath = $exe; $s.Arguments = '"' + $ahk + '"'; $s.WorkingDirectory = $D; $s.Save()
+  Get-CimInstance Win32_Process -Filter "Name='AutoHotkey64.exe'" | Where-Object { $_.CommandLine -like '*GhiNhanThaoTac.ahk*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   Start-Process $exe -ArgumentList ('"' + $ahk + '"')
-  Write-Host ''; Write-Host 'CAI DAT XONG. Chuong trinh dang chay ngam.' -ForegroundColor Green
-  Start-Sleep 5
-} catch { Write-Host ('LOI: ' + $_.Exception.Message) -ForegroundColor Red; Read-Host 'Nhan Enter de dong' }
+} catch { Write-Host ('Loi: ' + $_.Exception.Message) -ForegroundColor Red }
+Read-Host 'Press enter to exit'
 `;
 async function exeB64(){
   const buf = new Uint8Array(await (await fetch('AutoHotkey64.exe', {cache:'no-store'})).arrayBuffer());
