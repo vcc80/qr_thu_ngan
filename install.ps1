@@ -4,11 +4,20 @@ try {
   $D = Join-Path $env:APPDATA 'QRTheoDoi'; New-Item -ItemType Directory -Force $D | Out-Null
   $base = $env:QR_BASE.TrimEnd('/') + '/'
   $exe = Join-Path $D 'AutoHotkey64.exe'
-  try { Invoke-WebRequest ($base + 'AutoHotkey64.exe') -OutFile $exe -UseBasicParsing }
-  catch {
-    $pf = Join-Path $env:ProgramFiles 'AutoHotkey\v2\AutoHotkey64.exe'
-    if (Test-Path $pf) { Copy-Item $pf $exe -Force } else { throw 'Khong tai duoc AutoHotkey64.exe' }
+  if (!(Test-Path $exe)) {
+    try { Invoke-WebRequest ($base + 'AutoHotkey64.exe') -OutFile $exe -UseBasicParsing } catch {}
   }
+  if (!(Test-Path $exe)) {
+    $pf = Join-Path $env:ProgramFiles 'AutoHotkey\v2\AutoHotkey64.exe'
+    if (Test-Path $pf) { Copy-Item $pf $exe -Force }
+  }
+  if (!(Test-Path $exe)) {
+    $z = Join-Path $env:TEMP 'ahk-v2.zip'; $x = Join-Path $env:TEMP 'ahk-v2'
+    Invoke-WebRequest 'https://www.autohotkey.com/download/ahk-v2.zip' -OutFile $z -UseBasicParsing
+    Expand-Archive $z $x -Force
+    Copy-Item (Join-Path $x 'AutoHotkey64.exe') $exe -Force
+  }
+  if (!(Test-Path $exe)) { throw 'Khong cai duoc AutoHotkey64.exe' }
   $tmp = Join-Path $D 'tpl.ahk'
   Invoke-WebRequest ($base + 'ghi_quy_trinh.ahk') -OutFile $tmp -UseBasicParsing
   $t = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8)
