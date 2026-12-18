@@ -89,6 +89,8 @@
       <label style="font-weight:400"><input type="checkbox" id="oPhim" style="width:auto"> Ghi <b>toàn bộ phím gõ trong Trinasoft</b> (để tìm quy luật nhập liệu phục vụ tự động hoá). <i>Chỉ trong Trinasoft, ô mật khẩu luôn không ghi.</i></label>
       <p class="warn" id="phimWarn" style="display:none">⚠ Đang bật ghi phím gõ: dữ liệu nhập (mã BN, chẩn đoán, số tiền…) sẽ được lưu. Chỉ dùng để phân tích quy trình, và hãy thông báo cho nhân viên. Phân tích xong nên tắt lại.</p>
       <label style="font-weight:400"><input type="checkbox" id="oChiTiet" style="width:auto"> Ghi <b>chi tiết để tự động hoá</b> (vòng đời cửa sổ mở/đóng/thời gian + mã định danh &amp; vị trí ô/nút). <i>Bật khi cần dựng tự động hoá, dữ liệu nhiều hơn.</i></label>
+      <label style="font-weight:400"><input type="checkbox" id="oToanBo" style="width:auto"> Ghi <b>TOÀN BỘ nội dung các ô trên màn hình</b> mỗi khi đổi màn hình (khoa, mã BN, chẩn đoán, máy in…). <i>Phục vụ tự động hoá tối đa. Ô mật khẩu luôn không ghi.</i></label>
+      <p class="warn" id="toanBoWarn" style="display:none">⚠ Đang bật ghi TOÀN BỘ nội dung màn hình: mọi dữ liệu hiển thị (gồm dữ liệu bệnh nhân) sẽ được lưu. Chỉ dùng để phân tích/dựng tự động hoá, hãy thông báo cho nhân viên, và tắt lại sau khi xong.</p>
       <label>Giữ dữ liệu chi tiết (ngày)</label><input type="number" id="oDays" min="3" max="365" style="max-width:140px">
       <button class="btn" id="bOpts">Lưu tuỳ chọn</button>
     </div>
@@ -180,9 +182,9 @@ async function load(){
     const r = await call({action:'monitor', from:$('fFrom').value, to:$('fTo').value, chinhanh:$('fCn').value});
     DATA = r; $('upd').innerHTML = 'Cập nhật lúc ' + esc(r.now.slice(11)) + ' · ' + r.phien.length + ' phiên thao tác'
       + (r.ver ? ' · Máy chủ: <b>' + esc(r.ver) + '</b>' : ' · <span class=\'warn\'>Máy chủ bản cũ (chưa có version)</span>')
-      + ' · Ghi: ' + (r.opts.giaTriO?'nội dung ':'') + (r.opts.ghiPhim?'phím ':'') + (r.opts.chiTiet?'chi-tiết ':'') + (!r.opts.giaTriO&&!r.opts.ghiPhim&&!r.opts.chiTiet?'(cơ bản)':'');
+      + ' · Ghi: ' + (r.opts.giaTriO?'nội dung ':'') + (r.opts.ghiPhim?'phím ':'') + (r.opts.chiTiet?'chi-tiết ':'') + (r.opts.toanBo?'TOÀN-BỘ ':'') + (!r.opts.giaTriO&&!r.opts.ghiPhim&&!r.opts.chiTiet&&!r.opts.toanBo?'(cơ bản)':'');
     if ($('tCfg').classList.contains('hidden')) {   // chỉ đồng bộ tùy chọn khi KHÔNG đang ở tab Cài đặt (tránh tự bỏ tích)
-      $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; $('oPhim').checked = !!r.opts.ghiPhim; $('oChiTiet').checked = !!r.opts.chiTiet;
+      $('oVal').checked = r.opts.giaTriO; $('oApp').checked = r.opts.phanMemKhac; $('oPhim').checked = !!r.opts.ghiPhim; $('oChiTiet').checked = !!r.opts.chiTiet; $('oToanBo').checked = !!r.opts.toanBo; $('toanBoWarn').style.display = r.opts.toanBo ? 'block' : 'none';
       $('phimWarn').style.display = r.opts.ghiPhim ? 'block' : 'none';
       $('oDays').value = r.opts.giuNgay || 30;
     }
@@ -313,11 +315,12 @@ $('bXlsx').onclick = () => exportXlsx(`TheoDoi_${$('fFrom').value}_${$('fTo').va
 
 /* ================= CÀI ĐẶT ================= */
 $('bOpts').onclick = async () => {
-  try{ await call({action:'saveOpts', opts:{tt_giaTriO: $('oVal').checked ? 1 : 0, tt_phanMemKhac: $('oApp').checked ? 1 : 0, tt_ghiPhim: $('oPhim').checked ? 1 : 0, tt_chiTiet: $('oChiTiet').checked ? 1 : 0, tt_giuNgay: +$('oDays').value || 30}}); alert('Đã lưu. Các máy nhận tuỳ chọn mới trong vòng 1 phút.'); }
+  try{ await call({action:'saveOpts', opts:{tt_giaTriO: $('oVal').checked ? 1 : 0, tt_phanMemKhac: $('oApp').checked ? 1 : 0, tt_ghiPhim: $('oPhim').checked ? 1 : 0, tt_chiTiet: $('oChiTiet').checked ? 1 : 0, tt_toanBo: $('oToanBo').checked ? 1 : 0, tt_giuNgay: +$('oDays').value || 30}}); alert('Đã lưu. Các máy nhận tuỳ chọn mới trong vòng 1 phút.'); }
   catch(e){ alert(e.message); }
 };
 $('oDays').value = 30;
 $('oPhim').onchange = () => $('phimWarn').style.display = $('oPhim').checked ? 'block' : 'none';
+$('oToanBo').onchange = () => $('toanBoWarn').style.display = $('oToanBo').checked ? 'block' : 'none';
 const PS = `$ErrorActionPreference = 'Stop'
 try {
   $D = Join-Path $env:APPDATA 'QRTheoDoi'; New-Item -ItemType Directory -Force $D | Out-Null

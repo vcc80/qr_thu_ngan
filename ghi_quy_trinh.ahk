@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v25 - 18/12 fix"
+PHIENBAN := "v26 - 18/12 (ghi toàn bộ nội dung màn hình)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -55,7 +55,7 @@ if (VITRI = "")
   VITRI := A_ComputerName
 IP := ""
 
-OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false, OPT_CHITIET := false
+OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false, OPT_CHITIET := false, OPT_TOANBO := false
 winSeen := Map()
 goBuffer := "", goOcuaBuffer := 0
 paused := false
@@ -215,6 +215,42 @@ Poll() {
   if (!cur || cur.key != k) {
     KetThucPhien("đổi màn hình")
     cur := {key: k, app: app, scr: scr, t0: A_Now, tick: A_TickCount, steps: [], vals: [], msgs: []}
+    if (OPT_TOANBO && app = "Trinasoft")
+      GhiToanBoMan(hwnd)
+  }
+}
+
+; Ghi TOÀN BỘ nội dung các ô trên màn hình (tuỳ chọn OPT_TOANBO).
+; KHÔNG ghi ô mật khẩu. Dùng cache.items đã dựng trong ManHinhTrinasoft().
+GhiToanBoMan(main) {
+  global cur, cache
+  if !cur
+    return
+  parts := [], tong := 0
+  for it in cache.items {
+    c := it.cls, t := Trim(it.txt)
+    if (t = "")
+      continue
+    isEdit := InStr(c, "EDIT") || c = "Edit"
+    isCombo := InStr(c, "COMBOBOX")
+    isStatic := InStr(c, "STATIC")
+    if !(isEdit || isCombo || isStatic)
+      continue
+    if (isEdit) {
+      st := 0
+      try st := ControlGetStyle(it.h)
+      if (st & 0x20)                     ; ES_PASSWORD: bỏ qua ô mật khẩu
+        continue
+    }
+    lbl := isStatic ? "" : (NhanCua(it.h) ":")
+    gt := lbl SubStr(t, 1, 50)
+    parts.Push(gt), tong += StrLen(gt)
+    if (tong > 1500)                     ; chặn trần kích thước gói tin
+      break
+  }
+  if parts.Length {
+    cur.steps.Push("Nội dung màn hình (" parts.Length " ô)")
+    cur.vals.Push("[TOÀN BỘ] " Join(parts, " | "))
   }
 }
 
@@ -416,7 +452,7 @@ KetThucPhien(lydo := "", giuManHinh := false) {
     }
     queue.Push({ngay: FormatTime(cur.t0, "yyyy-MM-dd"), ungdung: cur.app, manhinh: cur.scr,
       batdau: FormatTime(cur.t0, "HH:mm:ss"), ketthuc: FormatTime(, "HH:mm:ss"), giay: giay,
-      sobuoc: cur.steps.Length, chuoi: chuoi, thongbao: Join(cur.msgs, " | "), chitiet: OPT_GIATRI ? Join(cur.vals, " | ") : ""})
+      sobuoc: cur.steps.Length, chuoi: chuoi, thongbao: Join(cur.msgs, " | "), chitiet: (OPT_GIATRI || OPT_TOANBO) ? Join(cur.vals, " | ") : ""})
     if (cur.app = "Trinasoft" && cur.steps.Length)
       phienHomNay++
     if (queue.Length > 3000)
@@ -472,7 +508,7 @@ GuiDuLieu(dongBo := false) {
   }
 }
 KiemTraGui() {
-  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, VITRI, DOITEN
+  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, OPT_TOANBO, VITRI, DOITEN
   if !sending
     return SetTimer(KiemTraGui, 0)
   try {
@@ -494,6 +530,7 @@ KiemTraGui() {
       OPT_KHAC := !InStr(r, '"phanMemKhac":false')
       OPT_PHIM := InStr(r, '"ghiPhim":true') > 0
       OPT_CHITIET := InStr(r, '"chiTiet":true') > 0
+      OPT_TOANBO := InStr(r, '"toanBo":true') > 0
       if RegExMatch(r, '"vitri":"((?:[^"\\]|\\.)*)"', &m) && m[1] != "" {
         v := UnJ(m[1])
         if (v != VITRI) {
