@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v24 - 18/12 chitiet"
+PHIENBAN := "v25 - 18/12 fix"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -472,7 +472,7 @@ GuiDuLieu(dongBo := false) {
   }
 }
 KiemTraGui() {
-  global sending, OPT_GIATRI, OPT_KHAC, VITRI, DOITEN
+  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, VITRI, DOITEN
   if !sending
     return SetTimer(KiemTraGui, 0)
   try {
