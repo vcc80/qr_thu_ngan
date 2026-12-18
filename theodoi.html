@@ -321,38 +321,31 @@ $('oPhim').onchange = () => $('phimWarn').style.display = $('oPhim').checked ? '
 const PS = `$ErrorActionPreference = 'Stop'
 try {
   $D = Join-Path $env:APPDATA 'QRTheoDoi'; New-Item -ItemType Directory -Force $D | Out-Null
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
   $exe = Join-Path $D 'AutoHotkey64.exe'
-  $i1 = $c.IndexOf('EXE-' + 'BEGIN'); $i2 = $c.IndexOf('EXE-' + 'END')
-  if ($i1 -gt 0 -and $i2 -gt $i1) {
-    $b64 = $c.Substring($i1 + 9, $i2 - $i1 - 9) -replace '[^A-Za-z0-9+/=]', ''
+  $e1 = $c.IndexOf('EXE-' + 'BEGIN'); $e2 = $c.IndexOf('EXE-' + 'END')
+  if ($e1 -gt 0 -and $e2 -gt $e1) {
+    $b = $c.Substring($e1 + 9, $e2 - $e1 - 9) -replace '[^A-Za-z0-9+/=]', ''
     Get-Process AutoHotkey64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
-    [IO.File]::WriteAllBytes($exe, [Convert]::FromBase64String($b64))
+    [IO.File]::WriteAllBytes($exe, [Convert]::FromBase64String($b))
   }
-  if (!(Test-Path $exe)) {
-    $pf = Join-Path $env:ProgramFiles 'AutoHotkey\\v2\\AutoHotkey64.exe'
-    if (Test-Path $pf) { Copy-Item $pf $exe }
-    else {
-      $z = Join-Path $env:TEMP 'ahk-v2.zip'; $x = Join-Path $env:TEMP 'ahk-v2'
-      Invoke-WebRequest 'https://www.autohotkey.com/download/ahk-v2.zip' -OutFile $z -UseBasicParsing
-      Expand-Archive $z $x -Force
-      Copy-Item (Join-Path $x 'AutoHotkey64.exe') $exe -Force
-    }
-  }
-  $tmp = Join-Path $D 'tpl.ahk'
-  Invoke-WebRequest '__BASE__ghi_quy_trinh.ahk' -OutFile $tmp -UseBasicParsing
-  $t = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8)
-  $t = $t.Replace('{{URL}}', '__URL__').Replace('{{KEY}}', '__KEY__').Replace('{{CN}}', '__CN__').Replace('{{AN}}', '__AN__')
+  $a1 = $c.IndexOf('AHK-' + 'BEGIN'); $a2 = $c.IndexOf('AHK-' + 'END')
+  $b = $c.Substring($a1 + 9, $a2 - $a1 - 9) -replace '[^A-Za-z0-9+/=]', ''
+  $t = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b))
   $ahk = Join-Path $D 'GhiNhanThaoTac.ahk'
-  [IO.File]::WriteAllText($ahk, $t, (New-Object Text.UTF8Encoding $true)); Remove-Item $tmp
+  [IO.File]::WriteAllText($ahk, $t, (New-Object Text.UTF8Encoding $true))
   $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'GhiNhanThaoTac.lnk'
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
   $s.TargetPath = $exe; $s.Arguments = '"' + $ahk + '"'; $s.WorkingDirectory = $D; $s.Save()
-  Get-CimInstance Win32_Process -Filter "Name='AutoHotkey64.exe'" | Where-Object { $_.CommandLine -like '*GhiNhanThaoTac.ahk*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+  Get-WmiObject Win32_Process -Filter "Name='AutoHotkey64.exe'" | Where-Object { $_.CommandLine -like '*GhiNhanThaoTac.ahk*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
   Start-Process $exe -ArgumentList ('"' + $ahk + '"')
 } catch { Write-Host ('Loi: ' + $_.Exception.Message) -ForegroundColor Red }
 Read-Host 'Press enter to exit'
 `;
+function utf8B64(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin).match(/.{1,100}/g).join('\r\n');
+}
 async function exeB64(){
   const buf = new Uint8Array(await (await fetch('AutoHotkey64.exe', {cache:'no-store'})).arrayBuffer());
   if (buf.length < 100000 || buf[0] !== 0x4D || buf[1] !== 0x5A) throw new Error('Không tải được AutoHotkey64.exe từ trang');
@@ -362,12 +355,17 @@ async function exeB64(){
 $('bBat').onclick = async () => {
   if (!KEY){ alert('Chưa lấy được mã truy cập.'); return; }
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
-  const ps = PS.replace('__BASE__', base).replace('__URL__', URL_).replace('__KEY__', KEY).replace('__CN__', $('dlCn').value).replace('__AN__', $('anBat').checked ? '1' : '');
   $('bBat').disabled = true; $('bBat').textContent = 'Đang tạo file…';
-  let exe = '';
-  try{ exe = await exeB64(); }catch(e){ if (!confirm(e.message + '\nVẫn tạo file cài đặt (máy con sẽ tự tải AutoHotkey từ Internet)?')){ $('bBat').disabled = false; $('bBat').textContent = 'Tải file cài đặt (.bat)'; return; } }
+  let exe = '', ahkB = '';
+  try{
+    exe = await exeB64();
+    const tpl = (await (await fetch('ghi_quy_trinh.ahk', {cache:'no-store'})).text()).replace(/^\uFEFF/, '');
+    const filled = tpl.replace('{{URL}}', URL_).replace('{{KEY}}', KEY).replace('{{CN}}', $('dlCn').value).replace('{{AN}}', $('anBat').checked ? '1' : '');
+    if (filled.indexOf('{{URL}}') >= 0 || filled.indexOf('{{KEY}}') >= 0) throw new Error('Mẫu chương trình chưa điền được, thử lại.');
+    ahkB = utf8B64(filled);
+  }catch(e){ alert('Không tạo được file: ' + e.message); $('bBat').disabled = false; $('bBat').textContent = 'Tải file cài đặt (.bat)'; return; }
   const bat = ['@echo off', 'title Cai dat ghi nhan thao tac', 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$c=[IO.File]::ReadAllText(\'%~f0\'); iex $c.Substring($c.LastIndexOf(\'#PS\'+\'-START\'))"', 'exit /b',
-    ...(exe ? [':: EXE-BEGIN', exe, ':: EXE-END'] : []), '#PS-START', ps].join('\r\n').replace(/\r?\n/g, '\r\n');
+    ':: EXE-BEGIN', exe, ':: EXE-END', ':: AHK-BEGIN', ahkB, ':: AHK-END', '#PS-START', PS].join('\r\n').replace(/\r?\n/g, '\r\n');
   $('bBat').disabled = false; $('bBat').textContent = 'Tải file cài đặt (.bat)';
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bat], {type:'application/octet-stream'}));
   a.download = 'CaiDat_GhiQuyTrinh' + ($('dlCn').value ? '_' + boDau($('dlCn').value) : '') + '.bat'; a.click();

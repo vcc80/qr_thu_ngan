@@ -5,6 +5,8 @@
  * (Execute as: Me, Who has access: Anyone). Xem HUONG_DAN.md.
  */
 
+const SERVER_VER = 'v33 - 18/12 (chi tiết + ghi phím)';
+
 const SHEETS = {
   Config:   ['khoa', 'giatri'],
   ChiNhanh: ['ma', 'ten', 'bin', 'sotk', 'tentk', 'nganhang', 'ip'],
@@ -14,7 +16,7 @@ const SHEETS = {
   GiaoDich: ['id', 'thoigian', 'ngay', 'buoi', 'chinhanh', 'quay', 'thungan', 'mabn', 'hoten',
              'sotien', 'noidung', 'trangthai', 'sothamchieu', 'tienve', 'thoigianve', 'ghichu'],
   // ----- Theo dõi thao tác -----
-  May:      ['id', 'tenmay', 'vitri', 'chinhanh', 'lancuoi', 'ungdung', 'manhinh', 'ranhgiay', 'thaotaccuoi', 'phienhomnay', 'buochomnay', 'phienban', 'ip'],
+  May:      ['id', 'tenmay', 'vitri', 'chinhanh', 'lancuoi', 'lancuoistr', 'ungdung', 'manhinh', 'ranhgiay', 'thaotaccuoi', 'phienhomnay', 'buochomnay', 'phienban', 'ip'],
   Phien:    ['ngay', 'may', 'chinhanh', 'ungdung', 'manhinh', 'batdau', 'ketthuc', 'giay', 'sobuoc', 'chuoi', 'thongbao', 'chitiet']
 };
 const CONFIG_TABLES = ['ChiNhanh', 'Quay', 'ThuNgan', 'Buoi'];
@@ -32,7 +34,7 @@ function setup() {
     const key = Utilities.getUuid().replace(/-/g, '').slice(0, 12);
     cfg.getRange(2, 1, 2, 2).setValues([['maTruyCap', key], ['matKhauAdmin', 'admin123']]);
   }
-  ['tt_giaTriO:1', 'tt_phanMemKhac:1', 'tt_giuNgay:30'].forEach(kv => {
+  ['tt_giaTriO:1', 'tt_phanMemKhac:1', 'tt_ghiPhim:0', 'tt_chiTiet:0', 'tt_giuNgay:30'].forEach(kv => {
     const [k, v] = kv.split(':');
     if (!read_('Config').some(r => r.khoa === k)) cfg.appendRow([k, v]);
   });
@@ -74,11 +76,11 @@ function readTail_(n, maxRows) {     // đọc các dòng cuối (nhanh khi bả
   return sh.getRange(start, 1, last - start + 1, cols.length).getValues()
     .map(r => { const o = {}; cols.forEach((c, i) => o[c] = String(r[i])); return o; });
 }
-function opts_() { return { giaTriO: cfg_('tt_giaTriO') !== '0', phanMemKhac: cfg_('tt_phanMemKhac') !== '0', giuNgay: Number(cfg_('tt_giuNgay') || 30) }; }
+function opts_() { return { giaTriO: cfg_('tt_giaTriO') !== '0', phanMemKhac: cfg_('tt_phanMemKhac') !== '0', ghiPhim: cfg_('tt_ghiPhim') === '1', chiTiet: cfg_('tt_chiTiet') === '1', giuNgay: Number(cfg_('tt_giuNgay') || 30) }; }
 function cfg_(k) { const r = read_('Config').find(x => x.khoa === k); return r ? r.giatri : ''; }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
-function doGet() { return out_({ ok: true, msg: 'Máy chủ QR thu ngân đang chạy' }); }
+function doGet() { return out_({ ok: true, msg: 'Máy chủ QR thu ngân đang chạy', ver: SERVER_VER }); }
 
 function doPost(e) {
   let req;
@@ -98,7 +100,7 @@ function doPost(e) {
 function handle_(req, isAdmin) {
   switch (req.action) {
     case 'config':
-      return { ok: true, admin: isAdmin, data: {
+      return { ok: true, admin: isAdmin, ver: SERVER_VER, data: {
         ChiNhanh: read_('ChiNhanh'), Quay: read_('Quay'), ThuNgan: read_('ThuNgan'), Buoi: read_('Buoi') } };
 
     case 'addTx': {
@@ -129,7 +131,8 @@ function handle_(req, isAdmin) {
       if (!m.id) return { ok: false, err: 'Thiếu mã máy' };
       const sh = sheet_('May'), rows = read_('May'), cols = SHEETS.May;
       let i = rows.findIndex(r => r.id === m.id);
-      const now = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss');
+      const nowStr = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss');
+      const nowMs = String(Date.now());
       const rec = i >= 0 ? rows[i] : { id: m.id, tenmay: m.tenmay || '', vitri: m.vitri || '', chinhanh: m.chinhanh || '' };
       if (i < 0 || Number(m.doiten)) rec.vitri = m.vitri || rec.vitri || '';
       if (i < 0) rec.chinhanh = m.chinhanh || '';
@@ -139,7 +142,7 @@ function handle_(req, isAdmin) {
         const same = rows.find(r => r.ip === rec.ip && r.chinhanh && r.id !== rec.id);
         rec.chinhanh = cnIp ? cnIp.ma : (same ? same.chinhanh : '');
       }
-      Object.assign(rec, { lancuoi: now, ungdung: lv.ungdung || '', manhinh: lv.manhinh || '', ranhgiay: lv.ranhgiay || 0,
+      Object.assign(rec, { lancuoi: nowMs, lancuoistr: nowStr, ungdung: lv.ungdung || '', manhinh: lv.manhinh || '', ranhgiay: lv.ranhgiay || 0,
         thaotaccuoi: lv.thaotaccuoi || '', phienhomnay: lv.phienhomnay || 0, buochomnay: lv.buochomnay || 0, phienban: m.phienban || '' });
       const vals = [cols.map(c => rec[c] == null ? '' : String(rec[c]))];
       if (i >= 0) sh.getRange(i + 2, 1, 1, cols.length).setValues(vals); else sh.appendRow(vals[0]);
@@ -156,7 +159,9 @@ function handle_(req, isAdmin) {
       if (!isAdmin) return { ok: false, err: 'Cần mật khẩu admin' };
       let ph = readTail_('Phien', Number(req.maxRows || 30000)).filter(r => r.ngay >= req.from && r.ngay <= req.to);
       if (req.chinhanh) ph = ph.filter(r => r.chinhanh === req.chinhanh);
-      return { ok: true, may: read_('May'), phien: ph, opts: opts_(),
+      const nowMsNum = Date.now();
+      const mays = read_('May').map(m => { const ms = Number(m.lancuoi); m.ageSec = ms > 0 ? Math.round((nowMsNum - ms) / 1000) : 999999; return m; });
+      return { ok: true, ver: SERVER_VER, may: mays, phien: ph, opts: opts_(),
         now: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'yyyy-MM-dd HH:mm:ss') };
     }
 
@@ -175,7 +180,7 @@ function handle_(req, isAdmin) {
       if (!isAdmin) return { ok: false, err: 'Cần mật khẩu admin' };
       const sh = sheet_('Config'), rows = read_('Config');
       Object.keys(req.opts || {}).forEach(k => {
-        if (['tt_giaTriO', 'tt_phanMemKhac', 'tt_giuNgay'].indexOf(k) < 0) return;
+        if (['tt_giaTriO', 'tt_phanMemKhac', 'tt_ghiPhim', 'tt_chiTiet', 'tt_giuNgay'].indexOf(k) < 0) return;
         const i = rows.findIndex(r => r.khoa === k);
         if (i >= 0) sh.getRange(i + 2, 2).setValue(String(req.opts[k])); else sh.appendRow([k, String(req.opts[k])]);
       });

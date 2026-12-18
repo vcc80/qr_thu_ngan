@@ -99,3 +99,16 @@ Lệnh PowerShell và file .bat KHÔNG chạy trên Win 7 (PowerShell quá cũ).
 4. Tự chạy khi bật máy: Windows+R → `shell:startup` → chép file .ahk vào.
 
 Lưu ý TLS: Win 7 cần có bản cập nhật TLS 1.2 (KB3140245) để gửi dữ liệu lên Google. Máy Win 7 đã cập nhật đầy đủ thường đã có. Nếu máy hiện trong danh sách nhưng không cập nhật số liệu, chạy Windows Update rồi thử lại.
+
+## Ghi phím gõ (tùy chọn, để tìm quy luật tự động hoá)
+
+Tab Cài đặt theo dõi có 3 mức, bật tắt bất cứ lúc nào (máy con nhận trong 1 phút):
+- **Ghi nội dung ô**: lưu giá trị TRƯỚC → SAU khi sửa mỗi ô (đủ cho hầu hết phân tích; ô mật khẩu không ghi).
+- **Ghi phần mềm khác**: tên app + tiêu đề cửa sổ ngoài Trinasoft.
+- **Ghi toàn bộ phím gõ trong Trinasoft**: lưu chuỗi phím gõ, CHỈ khi cửa sổ Trinasoft đang active, KHÔNG ghi ô mật khẩu, KHÔNG ghi app khác. Dùng để tìm quy luật nhập liệu; phân tích xong nên tắt. Thông báo cho nhân viên khi bật.
+
+## Ghi chi tiết để tự động hoá (tùy chọn)
+Tab Cài đặt theo dõi → "Ghi chi tiết để tự động hoá". Khi bật, nhật ký thêm:
+- Vòng đời cửa sổ Trinasoft: "Mở cửa sổ [tiêu đề]" và "Đóng cửa sổ [tiêu đề] sau Ns".
+- Mã định danh ô/nút: ClassNN + vị trí {Edit5 @x,y WxH} để nhắm đúng khi viết script tự động.
+Bật mức này + "Ghi nội dung ô" + "Ghi phím gõ", làm mẫu quy trình 3-5 lần, rồi gửi nhật ký để dựng tự động hoá.

@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 try {
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]3072 } catch {}
   $D = Join-Path $env:APPDATA 'QRTheoDoi'; New-Item -ItemType Directory -Force $D | Out-Null
   $base = $env:QR_BASE.TrimEnd('/') + '/'
   $exe = Join-Path $D 'AutoHotkey64.exe'
