@@ -161,15 +161,17 @@ if (params.has('display')) startDisplay(); else startCashier();
 /* ================= ĐIỆN THOẠI ================= */
 function startDisplay(){
   $('display').classList.remove('hidden');
-  const topic = location.hash.slice(1);
+  const topic = location.hash.slice(1), dUrl = params.get('u') || '', dKey = params.get('k') || '';
   $('dBrand').textContent = params.get('n') || '';
-  if (!topic){ $('dStatus').textContent = 'Thiếu mã kết nối – quét lại mã trong Cài đặt của máy thu ngân.'; return; }
-  const es = new EventSource(RELAY + topic + '/sse');
-  es.onopen = () => $('dStatus').textContent = '●';
-  es.onerror = () => $('dStatus').textContent = 'Mất kết nối, đang thử lại…';
-  es.onmessage = ev => {
+  if (!topic || !dUrl){ $('dStatus').textContent = 'Thiếu mã kết nối – quét lại mã trong Cài đặt của máy thu ngân.'; return; }
+  let lastId = '';
+  async function poll(){
     try{
-      const m = JSON.parse(JSON.parse(ev.data).message);
+      const r = await api(dUrl, {action:'qrPull', key:dKey, topic});
+      $('dStatus').textContent = '●';
+      const m = r.data;
+      if (!m || (m.id && m.id === lastId)) return;
+      lastId = m.id || '';
       if (m.clear){ $('dQr').classList.add('hidden'); $('dIdle').classList.remove('hidden'); return; }
       $('dSvg').innerHTML = qrSvg(m.qr);
       $('dAmt').textContent = fmt(m.amount) + ' đ';
@@ -177,8 +179,9 @@ function startDisplay(){
       $('dBank').textContent = m.bank; $('dAcc').textContent = m.acc; $('dAccName').textContent = m.accName;
       $('dContent').textContent = m.content;
       $('dIdle').classList.add('hidden'); $('dQr').classList.remove('hidden');
-    }catch(e){}
-  };
+    }catch(e){ $('dStatus').textContent = 'Mất kết nối, đang thử lại…'; }
+  }
+  poll(); setInterval(poll, 2000);
   // giữ màn hình sáng
   let lock = null, noSleep = null;
   const keepAwake = async () => { try{ if (navigator.wakeLock && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen'); }catch(e){} };
@@ -214,7 +217,7 @@ async function startCashier(){
 
   const cn = () => dm.ChiNhanh.find(c => c.ma === st.cn);
   const ready = () => st.url && st.key && cn() && st.quay;
-  const send = obj => topic && fetch(RELAY + topic, {method:'POST', body: JSON.stringify(obj)}).catch(()=>alert('Không gửi được sang điện thoại – kiểm tra Internet.'));
+  const send = obj => ready() && api(st.url, {action:'qrPush', key:st.key, topic, data: Object.assign({id: String(Date.now())}, obj)}).catch(()=>alert('Không gửi được sang điện thoại – kiểm tra Internet.'));
 
   /* tabs */
   document.querySelectorAll('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
@@ -386,7 +389,7 @@ async function startCashier(){
   /* điện thoại & hướng dẫn */
   $('bPhone').onclick = () => {
     if (!ready()) return;
-    const url = location.origin + location.pathname + '?display=1#' + topic;
+    const url = location.origin + location.pathname + '?display=1&u=' + encodeURIComponent(st.url) + '&k=' + encodeURIComponent(st.key) + '#' + topic;
     $('phoneQr').innerHTML = qrSvg(url); $('phoneQr').querySelector('svg').style.width = '240px';
     $('phoneUrl').textContent = url; $('mPhone').classList.remove('hidden');
   };
@@ -433,7 +436,7 @@ async function startCashier(){
     $('sUrl').value = st.url; $('sKey').value = st.key; fillCnQuay();
     $('pairSvg').innerHTML = ''; $('pairUrl').textContent = ready() ? '' : 'Lưu cài đặt trước để có mã kết nối.';
     if (ready()){
-      const url = location.origin + location.pathname + '?display=1&n=' + encodeURIComponent(cn().tentk) + '#' + topic;
+      const url = location.origin + location.pathname + '?display=1&n=' + encodeURIComponent(cn().tentk) + '&u=' + encodeURIComponent(st.url) + '&k=' + encodeURIComponent(st.key) + '#' + topic;
       $('pairSvg').innerHTML = qrSvg(url); $('pairSvg').querySelector('svg').style.width = '220px';
       $('pairUrl').textContent = url;
     }

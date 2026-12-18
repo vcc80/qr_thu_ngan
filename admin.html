@@ -271,7 +271,7 @@ async function showLinks(i){
   const q = dm.Quay[i]; if (!q.ma || !q.chinhanh){ alert('Nhập mã quầy và mã CN trước.'); return; }
   if (!dm.ChiNhanh.some(c => c.ma === q.chinhanh)){ alert('Mã CN "' + q.chinhanh + '" chưa có trong bảng Chi nhánh.'); return; }
   const pc = baseUrl() + '#' + new URLSearchParams({cn:q.chinhanh, q:q.ma, k:KEY, u:URL_}).toString();
-  const ph = baseUrl() + '?display=1#' + await topicOf(KEY, q.chinhanh, q.ma);
+  const ph = baseUrl() + '?display=1&u=' + encodeURIComponent(URL_) + '&k=' + encodeURIComponent(KEY) + '#' + await topicOf(KEY, q.chinhanh, q.ma);
   $('lkTitle').textContent = cnName(q.chinhanh) + ' – ' + (q.ten || q.ma);
   $('lkPc').value = pc; $('lkPhone').value = ph;
   $('lkQr').innerHTML = qrSvg(ph); $('lkQr').querySelector('svg').style.width = '200px';
