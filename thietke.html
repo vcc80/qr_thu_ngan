@@ -13,47 +13,66 @@
   .sub{color:var(--mut);font-size:13px;margin-bottom:14px}
   .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:14px}
   .bar label{font-size:13px;color:var(--mut)}
-  select,input[type=text]{height:32px;border:1px solid var(--line);border-radius:7px;padding:0 8px;font:inherit;background:#fff}
-  input[type=text]{height:30px}
+  select,input[type=text],textarea{border:1px solid var(--line);border-radius:7px;padding:4px 8px;font:inherit;background:#fff}
+  select,input[type=text]{height:32px;padding:0 8px}
+  textarea{width:100%;resize:vertical;line-height:1.4}
   button{height:34px;border:1px solid #c9c9c4;background:#fff;border-radius:8px;padding:0 12px;font:inherit;cursor:pointer}
   button:hover{background:#f0f0ee}
   button.pri{border-color:var(--blue);color:var(--blue);font-weight:500}
   button.sm{height:28px;padding:0 9px;font-size:13px}
   .flow{display:flex;flex-direction:column;align-items:center}
-  .step{width:100%;max-width:560px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
+  .step{width:100%;max-width:600px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
   .step.pause{background:var(--amberbg);border-color:#e7cf9a}
-  .step.cond{background:var(--bluebg);max-width:600px}
+  .step.cond{background:var(--bluebg)}
   .step.print{background:var(--greenbg);border-color:#cfe3ae}
+  .step.keyfill{background:#f3eefc;border-color:#d9ccf0}
   .shead{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .stitle{font-weight:500}
-  .pause .stitle{color:var(--amber)} .cond .stitle{color:var(--blue)} .print .stitle{color:var(--green)}
+  .pause .stitle{color:var(--amber)} .cond .stitle{color:var(--blue)} .print .stitle{color:var(--green)} .keyfill .stitle{color:#534ab7}
   .srow{margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--mut)}
   .conn{width:2px;height:18px;background:#cfcfca}
   .diamond{display:inline-block;width:14px;height:14px;background:var(--blue);transform:rotate(45deg);margin-right:7px;vertical-align:-2px}
   .cases{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
-  .case{flex:1;min-width:230px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px}
-  .case h4{margin:0 0 6px;font-size:13px;color:var(--blue);display:flex;gap:6px;align-items:center}
+  .case{flex:1;min-width:250px;background:#fff;border:1px solid var(--line);border-radius:9px;padding:9px}
+  .case h4{margin:0 0 6px;font-size:13px;color:var(--blue);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .sub-steps{display:flex;flex-direction:column;gap:6px}
   .mini{background:var(--greenbg);border:1px solid #cfe3ae;border-radius:7px;padding:6px 8px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:6px}
   .mini .nm{color:var(--green);font-weight:500}
   .x{color:#a33;cursor:pointer;border:none;background:none;font-size:15px;line-height:1}
   .add{border-style:dashed;color:var(--mut)}
-  .legend{display:flex;gap:16px;font-size:12px;color:var(--mut);margin:4px 0 12px;flex-wrap:wrap}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:4px 0 12px;flex-wrap:wrap}
   .sw{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:3px}
   .note{font-size:12px;color:var(--mut);margin-top:4px}
-  dialog{border:1px solid var(--line);border-radius:12px;padding:0;max-width:420px;width:92%}
+  details.det{margin-top:9px;border-top:1px dashed var(--line);padding-top:7px}
+  details.det summary{cursor:pointer;font-size:12.5px;color:var(--blue);list-style:none}
+  details.det summary::-webkit-details-marker{display:none}
+  details.det summary::before{content:"▸ ";}
+  details.det[open] summary::before{content:"▾ ";}
+  .det .blk{margin-top:7px;font-size:13px}
+  .det .lbl{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.3px}
+  .det ol{margin:3px 0 0;padding-left:20px}
+  .det ol li{margin:2px 0}
+  .det .nt{color:var(--mut);font-size:12px}
+  .det textarea{margin-top:3px;font-size:12.5px}
+  .kf-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:7px;padding:6px 8px;margin-top:5px}
+  .kf-row select{height:28px} .kf-row input{height:26px}
+  dialog{border:1px solid var(--line);border-radius:12px;padding:0;max-width:440px;width:92%}
   dialog .dh{padding:12px 14px;border-bottom:1px solid var(--line);font-weight:500}
   dialog .db{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
   dialog .df{padding:10px 14px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
   .libitem{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer}
   .libitem:hover{background:#f0f0ee}
-  code{background:#eee;padding:1px 4px;border-radius:4px;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <button class="sm" onclick="location.href='admin.html'">← Admin</button>
+    <button class="sm" onclick="location.href='theodoi.html'">📊 Theo dõi thao tác</button>
+    <button class="sm" style="border-color:var(--blue);color:var(--blue)">🔧 Thiết kế quy trình</button>
+  </div>
   <h1>Thiết kế quy trình tự động</h1>
-  <div class="sub">Chọn quy trình → chỉnh các bước & điều kiện → bấm “Tạo file .ahk”. Máy in đã mặc định theo khoa; điểm dừng để nhân viên quyết định.</div>
+  <div class="sub">Chọn quy trình → chỉnh các bước & điều kiện → bấm “Tạo file .ahk”. Mở “Chi tiết / giải thích” ở mỗi bước để xem đầu vào, các thao tác theo thứ tự, và ý nghĩa.</div>
 
   <div class="bar">
     <label>Quy trình:</label>
@@ -72,10 +91,11 @@
     <span><span class="sw" style="background:var(--amberbg)"></span>Điểm dừng cho người</span>
     <span><span class="diamond" style="margin:0 4px 0 0"></span>Điều kiện (if…then)</span>
     <span><span class="sw" style="background:var(--greenbg)"></span>In báo cáo</span>
+    <span><span class="sw" style="background:#f3eefc"></span>Nhấn phím / nhập ô</span>
   </div>
 
   <div class="bar" style="margin-bottom:12px">
-    <label>Máy in hợp lệ của máy này (mỗi dòng cách nhau dấu phẩy):</label>
+    <label>Máy in hợp lệ của máy này (cách nhau dấu phẩy):</label>
     <input type="text" id="printers" style="flex:1;min-width:240px" value="5 in bk, 2 LBP6230dn_INTOA, \\HYCT5\4 bs hien, \\yhct3\5 yhct1">
   </div>
 
@@ -91,32 +111,58 @@
 <script>
 const $=id=>document.getElementById(id);
 const REPORTS={rptBhyt_kb:"Phiếu BHYT",d_donthuoc:"Đơn thuốc",rptChidinhcls_kb:"Chỉ định CLS",rptNghiom:"Phiếu xét nghiệm"};
+const KINDS={key:"Nhấn phím",type:"Gõ vào ô",copy:"Copy sang ô",wait:"Chờ (ms)"};
+
+/* ---- Giải thích mặc định theo loại bước (đầu vào / thao tác / ý nghĩa) ---- */
+function defDoc(st){
+ if(st.type==='click')return{input:"Đã chọn đúng bệnh nhân trên màn hồ sơ",
+   actions:[{t:`Tìm nút có chữ “${st.text}”`},{t:"Bấm nút đó"}],
+   help:"Mở chức năng bằng cách bấm nút. Nếu chọn “chờ nhân viên bấm”, script không tự bấm mà đợi người bấm tay."};
+ if(st.type==='pause')return{input:`Popup “${st.contains}” xuất hiện`,
+   actions:[{t:"Chờ popup xuất hiện"},{t:"Dừng cho nhân viên kiểm / sửa"},{t:"Chờ nhân viên đóng popup rồi chạy tiếp"}],
+   help:"Đây là chỗ CẦN NGƯỜI quyết định. Kiểm/sửa xong tự đóng popup; script chỉ tiếp tục sau khi popup đã đóng."};
+ if(st.type==='enter')return{input:`Popup “${st.contains}”`,
+   actions:[{t:"Chờ popup xuất hiện"},{t:"Tự nhấn Enter xác nhận"}],
+   help:"Tự bỏ qua popup bằng Enter. Chỉ dùng cho popup thông tin không cần người xử lý."};
+ if(st.type==='close')return{input:`Cửa sổ “${st.contains}”`,
+   actions:[{t:"Tìm cửa sổ"},{t:"Đóng cửa sổ"}], help:"Đóng cửa sổ không cần thiết để về màn chính."};
+ if(st.type==='print'){const n=REPORTS[st.report]||st.report;return{input:`Cửa sổ báo cáo “${n}” mở ra sau khi bấm in`,
+   actions:[{t:`Chờ cửa sổ “${n}” mở`},{t:"Xác nhận hộp “Số bản in: 1” (Enter)"},{t:"Kiểm tra máy in đúng rồi In",nt:"máy in lấy theo khoa"},{t:"Đóng cửa sổ báo cáo (Kết thúc)"}],
+   help:`In “${n}”. Máy in lấy theo khoa; nếu máy in hiện ra KHÔNG nằm trong danh sách hợp lệ của máy này, script DỪNG để anh/chị kiểm (tránh in nhầm khay).`};}
+ if(st.type==='cond')return{input:"Nội dung màn hình hồ sơ (chứa loại đối tượng)",
+   actions:[{t:`Đọc trường “${st.field}”`},{t:"So với từng Case, chạy nhánh khớp"}],
+   help:`Xác định tình huống để làm đúng nhánh. Mỗi Case là một trường hợp của “${st.field}” (vd BHYT khác Dịch vụ) và kéo theo bộ giấy tờ in khác nhau ở các bước sau.`};
+ return{input:"",actions:[],help:""};
+}
+
+/* ---- Quy trình nạp sẵn ---- */
+function printStep(report){return{type:"print",report,printerMode:"khoa",printer:""};}
+function presetInHoSo(){return[
+ {type:"click",label:"Bấm nút “In chi phí”",text:"In chi phí",mode:"auto"},
+ {type:"pause",label:"Popup giờ vào/ra",contains:"CẬP NHẬT GIỜ VÀO",action:"pause",
+   help:"Giờ vào/ra ảnh hưởng tính tiền và BHYT nên phải người kiểm. Sửa nếu sai rồi tự xác nhận; script chờ popup đóng mới in."},
+ {type:"cond",label:"Đối tượng",field:"Đối tượng",cases:[
+   {value:"BHYT",match:"BHYT",steps:[printStep("rptBhyt_kb"),printStep("d_donthuoc"),printStep("rptChidinhcls_kb")]},
+   {value:"Dịch vụ",match:"Dịch vụ",steps:[printStep("d_donthuoc"),printStep("rptChidinhcls_kb")]}
+ ]},
+ {type:"pause",label:"Popup “Chi phí đã in! In lại?”",contains:"muốn in lại",action:"pause",
+   help:"Chỉ hiện khi hồ sơ đã in trước đó. Để nhân viên quyết định in lại hay không — tránh in trùng."},
+];}
 
 /* ---- Thư viện bước ---- */
 const LIB=[
- {type:"click",name:"Bấm nút",make:()=>({type:"click",label:"Bấm nút",text:"In chi phí",mode:"auto"})},
- {type:"pause",name:"Điểm dừng ở popup (chờ người)",make:()=>({type:"pause",label:"Popup cần người xử lý",contains:"",action:"pause"})},
- {type:"enter",name:"Xác nhận popup (tự Enter)",make:()=>({type:"enter",label:"Tự Enter popup",contains:""})},
- {type:"print",name:"In một báo cáo",make:()=>({type:"print",report:"rptBhyt_kb",printerMode:"khoa",printer:""})},
- {type:"cond",name:"Điều kiện (if…then)",make:()=>({type:"cond",label:"Điều kiện",field:"Đối tượng",cases:[{value:"BHYT",match:"BHYT",steps:[]},{value:"Dịch vụ",match:"Dịch vụ",steps:[]}]})},
- {type:"close",name:"Đóng cửa sổ",make:()=>({type:"close",contains:""})},
+ {name:"Bấm nút",make:()=>({type:"click",label:"Bấm nút",text:"In chi phí",mode:"auto"})},
+ {name:"Điểm dừng ở popup (chờ người)",make:()=>({type:"pause",label:"Popup cần người xử lý",contains:"",action:"pause"})},
+ {name:"Xác nhận popup (tự Enter)",make:()=>({type:"enter",label:"Tự Enter popup",contains:""})},
+ {name:"In một báo cáo",make:()=>printStep("rptBhyt_kb")},
+ {name:"Điều kiện (if…then)",make:()=>({type:"cond",label:"Điều kiện",field:"Đối tượng",cases:[{value:"BHYT",match:"BHYT",steps:[]},{value:"Dịch vụ",match:"Dịch vụ",steps:[]}]})},
+ {name:"Nhấn phím / nhập ô (F3, copy, dán…)",make:()=>({type:"keyfill",label:"Nhập liệu theo mẫu",acts:[
+    {k:"key",val:"{F3}",note:"mở ô tìm kiếm"},
+    {k:"copy",field:"Mã BN",note:"dán mã bệnh nhân vào ô Mã BN"},
+    {k:"type",field:"Giờ y lệnh",val:"",note:"nhập giờ y lệnh"}
+ ]})},
+ {name:"Đóng cửa sổ",make:()=>({type:"close",contains:""})},
 ];
-
-/* ---- Quy trình nạp sẵn: In hồ sơ bệnh nhân ---- */
-function presetInHoSo(){return[
- {type:"click",label:"Bấm nút “In chi phí”",text:"In chi phí",mode:"auto"},
- {type:"pause",label:"Popup giờ vào/ra",contains:"CẬP NHẬT GIỜ VÀO",action:"pause"},
- {type:"cond",label:"Đối tượng",field:"Đối tượng",cases:[
-   {value:"BHYT",match:"BHYT",steps:[
-     {type:"print",report:"rptBhyt_kb",printerMode:"khoa",printer:""},
-     {type:"print",report:"d_donthuoc",printerMode:"khoa",printer:""},
-     {type:"print",report:"rptChidinhcls_kb",printerMode:"khoa",printer:""}]},
-   {value:"Dịch vụ",match:"Dịch vụ",steps:[
-     {type:"print",report:"d_donthuoc",printerMode:"khoa",printer:""},
-     {type:"print",report:"rptChidinhcls_kb",printerMode:"khoa",printer:""}]}
- ]},
- {type:"pause",label:"Popup “Chi phí đã in! In lại?”",contains:"muốn in lại",action:"pause"},
-];}
 
 let model=presetInHoSo();
 
@@ -124,7 +170,7 @@ let model=presetInHoSo();
 function esc(s){return(s==null?"":String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function conn(){const d=document.createElement('div');d.className='conn';return d;}
 
-function printRow(st,onChange){
+function printRow(st){
  const rep=Object.keys(REPORTS).map(k=>`<option value="${k}" ${st.report===k?'selected':''}>${esc(REPORTS[k])}</option>`).join('');
  return `Báo cáo: <select data-f="report">${rep}</select>
    Máy in: <select data-f="printerMode">
@@ -135,6 +181,39 @@ function printRow(st,onChange){
    <input type="text" data-f="printer" placeholder="tên máy in" value="${esc(st.printer)}" style="width:150px;${st.printerMode==='fixed'?'':'display:none'}">`;
 }
 
+function detailPanel(st){
+ const d=defDoc(st);
+ const input=st.input!=null?st.input:d.input;
+ const help=st.help!=null?st.help:d.help;
+ const acts=st.actions!=null?st.actions:d.actions;
+ const li=acts.map(a=>`<li>${esc(a.t)}${a.nt?` <span class="nt">(${esc(a.nt)})</span>`:''}</li>`).join('');
+ const auto=(st.type!=='pause');
+ return `<details class="det"><summary>Chi tiết / giải thích</summary>
+   <div class="blk"><span class="lbl">Đầu vào</span><div>${esc(input)||'<span class="nt">—</span>'}</div></div>
+   ${auto?`<div class="blk"><span class="lbl">Các thao tác (theo thứ tự)</span><ol>${li||'<li class="nt">—</li>'}</ol></div>`:''}
+   <div class="blk"><span class="lbl">Giải thích — nhập cái gì, vào đâu, liên quan gì</span>
+     <textarea data-d="help" rows="2" placeholder="Giải thích để nhân viên hiểu…">${esc(help)}</textarea></div>
+ </details>`;
+}
+
+function kfBody(st){
+ let rows=st.acts.map((a,ai)=>{
+   const ks=Object.keys(KINDS).map(k=>`<option value="${k}" ${a.k===k?'selected':''}>${KINDS[k]}</option>`).join('');
+   const needField=(a.k==='type'||a.k==='copy');
+   const needVal=(a.k==='key'||a.k==='type'||a.k==='wait');
+   return `<div class="kf-row">
+     <b style="color:#534ab7">${ai+1}.</b>
+     <select data-kf="${ai}" data-f="k">${ks}</select>
+     ${needField?`<input type="text" data-kf="${ai}" data-f="field" placeholder="tên ô (vd Mã BN)" value="${esc(a.field||'')}" style="width:140px">`:''}
+     ${needVal?`<input type="text" data-kf="${ai}" data-f="val" placeholder="${a.k==='key'?'{F3} / {Enter}':a.k==='wait'?'mili-giây':'giá trị gõ'}" value="${esc(a.val||'')}" style="width:130px">`:''}
+     <input type="text" data-kf="${ai}" data-f="note" placeholder="để làm gì" value="${esc(a.note||'')}" style="flex:1;min-width:120px">
+     <button class="x" data-delkf="${ai}">×</button>
+   </div>`;
+ }).join('');
+ return `<div class="note">Mỗi dòng là một thao tác theo thứ tự. “Gõ/Copy sang ô” cần tên ô để nhân viên hiểu.</div>${rows}
+   <button class="sm add" data-addkf="1" style="margin-top:6px">+ thao tác</button>`;
+}
+
 function render(){
  const flow=$('flow');flow.innerHTML='';
  model.forEach((st,i)=>{
@@ -142,7 +221,7 @@ function render(){
    const el=document.createElement('div');
    if(st.type==='click'){
      el.className='step';
-     el.innerHTML=`<div class="shead"><span class="stitle">${i+1} · ${esc(st.label)}</span><button class="x" title="Xóa">×</button></div>
+     el.innerHTML=`<div class="shead"><span class="stitle">${i+1} · ${esc(st.label)}</span><button class="x">×</button></div>
        <div class="srow">Tìm nút tên: <input type="text" data-f="text" value="${esc(st.text)}" style="width:150px">
        Cách chạy: <select data-f="mode"><option value="auto" ${st.mode==='auto'?'selected':''}>Tự bấm</option><option value="manual" ${st.mode==='manual'?'selected':''}>Chờ nhân viên bấm</option></select></div>`;
    }else if(st.type==='pause'){
@@ -161,7 +240,10 @@ function render(){
    }else if(st.type==='print'){
      el.className='step print';
      el.innerHTML=`<div class="shead"><span class="stitle">${i+1} · In báo cáo</span><button class="x">×</button></div>
-       <div class="srow">${printRow(st)}</div><div class="note">Nếu máy in khác danh sách hợp lệ → dừng cảnh báo.</div>`;
+       <div class="srow">${printRow(st)}</div>`;
+   }else if(st.type==='keyfill'){
+     el.className='step keyfill';
+     el.innerHTML=`<div class="shead"><span class="stitle">${i+1} · ${esc(st.label)}</span><button class="x">×</button></div>${kfBody(st)}`;
    }else if(st.type==='cond'){
      el.className='step cond';
      el.innerHTML=`<div class="shead"><span class="stitle"><span class="diamond"></span>${i+1} · Điều kiện — ${esc(st.field)} (if…then)</span><button class="x">×</button></div>
@@ -182,30 +264,40 @@ function render(){
        cc.appendChild(cd);
      });
    }
+   el.insertAdjacentHTML('beforeend',detailPanel(st));
    flow.appendChild(el);
-   bind(el,i);
+   bind(el,i,st);
  });
  const addc=conn();flow.appendChild(addc);
  const add=document.createElement('button');add.className='add';add.textContent='+ Thêm bước / điều kiện';
  add.onclick=openLib;flow.appendChild(add);
 }
 
-function bind(el,i){
- const st=model[i];
+function bind(el,i,st){
  el.querySelectorAll('[data-f]').forEach(inp=>{
-   if(inp.hasAttribute('data-c'))return; // xử lý riêng bên dưới
+   if(inp.hasAttribute('data-c')||inp.hasAttribute('data-kf'))return;
    inp.addEventListener('change',()=>{st[inp.dataset.f]=inp.value;render();});
    inp.addEventListener('input',()=>{st[inp.dataset.f]=inp.value;});
  });
  const del=el.querySelector('.shead .x');if(del)del.onclick=()=>{model.splice(i,1);render();};
- // điều kiện: match + sub-report + xóa sub + thêm sub
+ // giải thích (help) sửa được
+ const hp=el.querySelector('[data-d="help"]');if(hp)hp.addEventListener('input',()=>{st.help=hp.value;});
+ // điều kiện
  el.querySelectorAll('[data-c][data-f]').forEach(inp=>{
    inp.addEventListener('change',()=>{const ci=+inp.dataset.c;
      if(inp.dataset.s!=null)st.cases[ci].steps[+inp.dataset.s][inp.dataset.f]=inp.value;
-     else st.cases[ci][inp.dataset.f]=inp.value;});
+     else st.cases[ci][inp.dataset.f]=inp.value;
+     if(inp.dataset.s!=null)render();});
  });
  el.querySelectorAll('[data-delc]').forEach(b=>b.onclick=()=>{st.cases[+b.dataset.delc].steps.splice(+b.dataset.dels,1);render();});
- el.querySelectorAll('[data-addcase]').forEach(b=>b.onclick=()=>{st.cases[+b.dataset.addcase].steps.push({type:"print",report:"rptBhyt_kb",printerMode:"khoa",printer:""});render();});
+ el.querySelectorAll('[data-addcase]').forEach(b=>b.onclick=()=>{st.cases[+b.dataset.addcase].steps.push(printStep("rptBhyt_kb"));render();});
+ // keyfill
+ el.querySelectorAll('[data-kf]').forEach(inp=>{
+   inp.addEventListener('change',()=>{st.acts[+inp.dataset.kf][inp.dataset.f]=inp.value;if(inp.dataset.f==='k')render();});
+   inp.addEventListener('input',()=>{st.acts[+inp.dataset.kf][inp.dataset.f]=inp.value;});
+ });
+ el.querySelectorAll('[data-delkf]').forEach(b=>b.onclick=()=>{st.acts.splice(+b.dataset.delkf,1);render();});
+ const addkf=el.querySelector('[data-addkf]');if(addkf)addkf.onclick=()=>{st.acts.push({k:"key",val:"{Enter}",note:""});render();};
 }
 
 function openLib(){
@@ -216,13 +308,24 @@ function openLib(){
 }
 
 /* ================= GENERATOR AHK v2 ================= */
-function ahkStr(s){return String(s).replace(/"/g,'""');}
+function ahkStr(s){return String(s==null?'':s).replace(/"/g,'""');}
 function printers(){return $('printers').value.split(',').map(s=>s.trim()).filter(Boolean);}
+function docComments(st,ind){
+ const d=defDoc(st);
+ const input=st.input!=null?st.input:d.input;
+ const help=st.help!=null?st.help:d.help;
+ const acts=st.actions!=null?st.actions:d.actions;
+ const L=[];
+ if(input)L.push(ind+`; Đầu vào: ${input}`);
+ if(st.type!=='pause'&&acts&&acts.length)acts.forEach((a,k)=>L.push(ind+`;   ${k+1}. ${a.t}${a.nt?' ('+a.nt+')':''}`));
+ if(help)L.push(ind+`; Giải thích: ${help.replace(/\n/g,' ')}`);
+ return L;
+}
 
 function emit(st,ind){
- const p=ind;const L=[];
+ const p=ind;const L=docComments(st,p);
  if(st.type==='click'){
-   if(st.mode==='manual'){L.push(p+`Bao("Chờ nhân viên bấm: ${ahkStr(st.text)}")`);L.push(p+`Log("Chờ nhân viên bấm ${ahkStr(st.text)}")`);}
+   if(st.mode==='manual'){L.push(p+`Bao("Chờ nhân viên bấm: ${ahkStr(st.text)}"), Log("Chờ nhân viên bấm ${ahkStr(st.text)}")`);}
    else{L.push(p+`btn := TimControl("A", "${ahkStr(st.text)}")`);
      L.push(p+`if (btn != "") {`);
      L.push(p+`  if DRYRUN`);L.push(p+`    Log("[THỬ] sẽ bấm: ${ahkStr(st.text)}")`);
@@ -231,7 +334,7 @@ function emit(st,ind){
  }else if(st.type==='pause'){
    L.push(p+`h := ChoCuaSo("${ahkStr(st.contains)}", TIMEOUT)`);
    L.push(p+`if (h) {`);
-   if(st.action==='pause'){L.push(p+`  Bao("DỪNG: ${ahkStr(st.label)} — nhân viên xử lý rồi tự đóng.")`);L.push(p+`  Log("DỪNG cho nhân viên: ${ahkStr(st.label)}")`);L.push(p+`  WinWaitClose("ahk_id " h)`);}
+   if(st.action==='pause'){L.push(p+`  Bao("DỪNG: ${ahkStr(st.label)} — nhân viên xử lý rồi tự đóng.")`);L.push(p+`  Log("DỪNG: ${ahkStr(st.label)}")`);L.push(p+`  WinWaitClose("ahk_id " h)`);}
    else{L.push(p+`  if !DRYRUN`);L.push(p+`    WinActivate("ahk_id " h), Send("{Enter}")`);L.push(p+`  Log("Tự Enter: ${ahkStr(st.label)}")`);}
    L.push(p+`}`);
  }else if(st.type==='enter'){
@@ -244,12 +347,19 @@ function emit(st,ind){
  }else if(st.type==='print'){
    const mode=st.printerMode==='manual'?'"manual"':(st.printerMode==='fixed'?`"fixed"`:`"khoa"`);
    L.push(p+`XuLyIn("${ahkStr(st.report)}", ${mode}, "${ahkStr(st.printer||'')}")`);
+ }else if(st.type==='keyfill'){
+   (st.acts||[]).forEach(a=>{
+     if(a.k==='key'){L.push(p+`if !DRYRUN`);L.push(p+`  Send("${ahkStr(a.val||'{Enter}')}")`);L.push(p+`Log("Phím ${ahkStr(a.val||'')}${a.note?' - '+ahkStr(a.note):''}")`);}
+     else if(a.k==='wait'){L.push(p+`Sleep ${parseInt(a.val)||500}`);}
+     else if(a.k==='type'){L.push(p+`; gõ vào ô [${ahkStr(a.field||'')}]${a.note?' - '+ahkStr(a.note):''}`);L.push(p+`if !DRYRUN`);L.push(p+`  Send("${ahkStr(a.val||'')}")`);}
+     else if(a.k==='copy'){L.push(p+`; copy/dán sang ô [${ahkStr(a.field||'')}]${a.note?' - '+ahkStr(a.note):''}`);L.push(p+`if !DRYRUN`);L.push(p+`  Send("^v")`);}
+   });
  }else if(st.type==='cond'){
    st.cases.forEach((cs,ci)=>{
      const kw=ci===0?'if':'else if';
      L.push(p+`${kw} (InStr(WinGetText("A"), "${ahkStr(cs.match)}")) {`);
      L.push(p+`  Log("Điều kiện ${ahkStr(st.field)} = ${ahkStr(cs.value)}")`);
-     cs.steps.forEach(sub=>L.push(...emit(sub,p+'  ')));
+     cs.steps.forEach(sub=>emit(sub,p+'  ').forEach(x=>L.push(x)));
      L.push(p+`}`);
    });
  }
@@ -259,8 +369,7 @@ function emit(st,ind){
 function genAHK(){
  const may=$('may').value.trim()||'MAY';
  const hot=$('hot').value, dry=$('dry').checked;
- const prs=printers();
- const arr=prs.map(x=>`"${ahkStr(x)}"`).join(', ');
+ const arr=printers().map(x=>`"${ahkStr(x)}"`).join(', ');
  const body=[];
  body.push(`if !WinActive("A") || !InStr(WinGetText("A"), "HỒ SƠ KHÁM BỆNH") {`);
  body.push(`    Bao("Hãy mở màn hồ sơ khám bệnh và chọn bệnh nhân trước."), Log("DỪNG: không ở màn hồ sơ")`);
@@ -368,7 +477,7 @@ ${body.join('\n')}
 
 ^!q:: ExitApp
 
-TrayTip("Thiết kế quy trình - máy " MAYTINH, "${hot==='F9'?'F9':'Ctrl+Alt+P'} để chạy. Ctrl+Alt+Q thoát.", 1)
+TrayTip("Thiết kế quy trình - máy " MAYTINH, "Phím tắt để chạy. Ctrl+Alt+Q thoát.", 1)
 Log("Khởi động cho máy " MAYTINH ".")
 `;
  return head;
