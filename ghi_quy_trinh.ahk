@@ -1,4 +1,4 @@
-﻿#Requires AutoHotkey v2.0
+#Requires AutoHotkey v2.0
 #SingleInstance Force
 Persistent
 ; ============================================================
@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v28 - 19/12 (tách nguồn: người / máy quét / Trinasoft tự điền)"
+PHIENBAN := "v28.1 - 19/12 (tách nguồn: người / máy quét / Trinasoft tự điền)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -82,7 +82,7 @@ goT0 := 0, goT1 := 0, goN := 0, goH := 0   ; đo tốc độ gõ để nhận ra
 oTruoc := Map(), oTruocMain := 0           ; giá trị các ô ở lần đọc trước
 tuDien := Map(), tuDienT := 0              ; ô Trinasoft vừa tự điền (không ai thao tác), chờ ghi
 VUAROI := Map()                            ; ô người vừa thao tác (không tính là tự điền trong 3 giây)
-Dem(h) {
+DemO(h) {
   global DEM
   if !h
     return {nguoi: 0, tatca: 0, quet: 0, dan: 0, ds: 0, chuot: 0}
@@ -141,7 +141,7 @@ PhimAll(ih, c) {
     return
   h := OHienTai()
   if h
-    Dem(h).tatca += 1
+    DemO(h).tatca += 1
 }
 PhimChar(ih, c) {
   global goBuffer, goOcuaBuffer, focusH, goT0, goT1, goN, goH
@@ -154,7 +154,7 @@ PhimChar(ih, c) {
     if (InStr(WinGetClass(h), "EDIT") && (ControlGetStyle(h) & 0x20))   ; ô mật khẩu: không đếm, không ghi
       return
   }
-  Dem(h).nguoi += 1
+  DemO(h).nguoi += 1
   t := A_TickCount
   if (goN = 0 || h != goH || t - goT1 > 300)    ; chuỗi phím mới
     goT0 := t, goN := 0, goH := h
@@ -172,7 +172,7 @@ FlushPhim() {
   global goBuffer, goN, goH
   quet := LaQuetMa()
   if quet {
-    d := Dem(goH), d.quet += 1, d.nguoi := 0      ; ký tự của máy quét không tính là người gõ
+    d := DemO(goH), d.quet += 1, d.nguoi := 0      ; ký tự của máy quét không tính là người gõ
   }
   if (goBuffer != "")
     ThemBuoc(quet ? "Quét mã" : "Gõ", false, goBuffer)
@@ -210,7 +210,7 @@ SoSanhO(main) {
 ~^v:: NguonDan()
 NguonDan() {
   if !paused && WinActive("ahk_exe Trinasoft.exe") {
-    Dem(OHienTai()).dan += 1
+    DemO(OHienTai()).dan += 1
     FlushPhim(), ThemBuoc("Dán (Ctrl+V)")
   }
 }
@@ -425,7 +425,7 @@ TheoDoiO(main) {
   if focusH {
     v := ""
     try v := ControlGetText(focusH)
-    d := DEM.Has(focusH) ? DEM.Delete(focusH) : Dem(0)
+    d := DEM.Has(focusH) ? DEM.Delete(focusH) : DemO(0)
     if (d.nguoi || d.quet || d.dan || d.ds || d.chuot || d.tatca)
       VUAROI[focusH] := A_TickCount
     if (v != focusVal) {
@@ -510,7 +510,7 @@ GhiClick() {
   try {
     MouseGetPos ,, &win, &ctl, 2
     if WinActive("ahk_exe Trinasoft.exe")
-      Dem(OHienTai()).chuot += 1
+      DemO(OHienTai()).chuot += 1
     if !win || WinGetProcessName(win) != "Trinasoft.exe" || !ctl
       return
     c := WinGetClass(ctl), t := Trim(StrReplace(ControlGetText(ctl), "&"))
@@ -520,13 +520,13 @@ GhiClick() {
     else if (t = "toolStrip1" || InStr(c, "Window.8") && t = "")
       ThemBuoc("Bấm thanh công cụ/bảng" id)
     else if InStr(c, "COMBOBOX")
-      Dem(ctl).ds += 1, ThemBuoc("Mở danh sách [" NhanCua(ctl) "]" id)
+      DemO(ctl).ds += 1, ThemBuoc("Mở danh sách [" NhanCua(ctl) "]" id)
   }
 }
 GhiPhim(k) {
   if !paused && WinActive("ahk_exe Trinasoft.exe") {
     if (k = "F4")
-      Dem(OHienTai()).ds += 1
+      DemO(OHienTai()).ds += 1
     FlushPhim()
     ThemBuoc("Phím " k)
   }
