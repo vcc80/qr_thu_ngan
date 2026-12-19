@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v28.1 - 19/12 (tách nguồn: người / máy quét / Trinasoft tự điền)"
+PHIENBAN := "v28.2 - 20/12 (tách nguồn: người / máy quét / Trinasoft tự điền)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -82,6 +82,20 @@ goT0 := 0, goT1 := 0, goN := 0, goH := 0   ; đo tốc độ gõ để nhận ra
 oTruoc := Map(), oTruocMain := 0           ; giá trị các ô ở lần đọc trước
 tuDien := Map(), tuDienT := 0              ; ô Trinasoft vừa tự điền (không ai thao tác), chờ ghi
 VUAROI := Map()                            ; ô người vừa thao tác (không tính là tự điền trong 3 giây)
+KiemO() {              ; con trỏ đã sang ô khác? -> ghi ô vừa rời ngay lập tức
+  global focusH
+  if paused
+    return
+  w := 0, h := 0
+  try {
+    w := WinExist("A")
+    if !w || WinGetProcessName(w) != "Trinasoft.exe"
+      return
+    h := ControlGetFocus(w)
+  }
+  if (h != focusH)
+    TheoDoiO(w)
+}
 DemO(h) {
   global DEM
   if !h
@@ -147,6 +161,7 @@ PhimChar(ih, c) {
   global goBuffer, goOcuaBuffer, focusH, goT0, goT1, goN, goH
   if paused
     return
+  KiemO()
   h := OHienTai()
   if !h
     return
@@ -460,8 +475,14 @@ NhanCua(h) {          ; nhãn gần nhất bên trái cùng hàng
   ControlGetPos &x, &y, &w, &hh, h
   cy := y + hh / 2, best := "", bx := -99999
   for it in cache.items
-    if InStr(it.cls, "STATIC") && it.x < x && Abs(it.y + it.hh / 2 - cy) < 14 && it.x > bx && Trim(it.txt) != ""
+    if InStr(it.cls, "STATIC") && it.w < 300 && it.x < x && Abs(it.y + it.hh / 2 - cy) < 14 && it.x > bx && Trim(it.txt) != ""
       best := it.txt, bx := it.x
+  if (best = "") {                   ; không có nhãn bên trái: lấy nhãn ngay PHÍA TRÊN ô
+    by := 99999
+    for it in cache.items
+      if InStr(it.cls, "STATIC") && it.w < 300 && Trim(it.txt) != "" && it.y + it.hh <= y + 2 && y - (it.y + it.hh) < 30 && it.x < x + w && it.x + it.w > x && y - it.y < by
+        best := it.txt, by := y - it.y
+  }
   return best != "" ? Trim(RegExReplace(best, "\s*:\s*$")) : "ô " RegExReplace(WinGetClass(h), "WindowsForms10\.|\.app.*")
 }
 
@@ -509,6 +530,7 @@ GhiClick() {
     return
   try {
     MouseGetPos ,, &win, &ctl, 2
+    KiemO()
     if WinActive("ahk_exe Trinasoft.exe")
       DemO(OHienTai()).chuot += 1
     if !win || WinGetProcessName(win) != "Trinasoft.exe" || !ctl
@@ -525,6 +547,7 @@ GhiClick() {
 }
 GhiPhim(k) {
   if !paused && WinActive("ahk_exe Trinasoft.exe") {
+    KiemO()
     if (k = "F4")
       DemO(OHienTai()).ds += 1
     FlushPhim()
@@ -538,7 +561,7 @@ ThemBuoc(s, laThongBao := false, giaTri := "") {
     return
   t := Round((A_TickCount - cur.tick) / 1000)
   cur.steps.Push(s), buocHomNay++
-  cur.vals.Push(t "s " s (giaTri != "" ? " = " SubStr(giaTri, 1, 60) : ""))
+  cur.vals.Push(t "s " s (giaTri != "" ? " = " SubStr(giaTri, 1, InStr(s, "Trinasoft tự điền") ? 400 : 60) : ""))
   if (InStr(s, "Thông báo:") = 1)
     cur.msgs.Push(s)
   else if (laThongBao && cur.msgs.Length)        ; nút bấm trong hộp thông báo: ghi kèm cách xử lý
