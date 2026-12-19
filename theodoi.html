@@ -34,6 +34,7 @@
     <button data-tab="tCfg">Cài đặt theo dõi</button>
     <button onclick="location.href='admin.html'">← Admin</button>
     <button onclick="location.href='thietke.html'">🔧 Thiết kế quy trình</button>
+    <button onclick="try{sessionStorage.removeItem('qrPass')}catch(e){};location.reload()">Thoát</button>
   </nav>
 </header>
 <main>
@@ -148,7 +149,7 @@ $('bLogin').onclick = async () => {
   URL_ = $('lUrl').value.trim(); PASS = $('lPass').value;
   try{
     const r = await call({action:'config'}); if (!r.admin) throw new Error('Sai mật khẩu admin');
-    DM = r.data; ls.set('adminUrl', URL_);
+    DM = r.data; ls.set('adminUrl', URL_); try{ sessionStorage.setItem('qrPass', PASS); }catch(e){}
     try{ KEY = (await call({action:'getKey'})).key; }catch(e){}
     $('tLogin').classList.add('hidden'); $('nav').classList.remove('hidden'); $('bar').classList.remove('hidden');
     $('fFrom').value = $('fTo').value = isoDay(new Date());
@@ -158,9 +159,12 @@ $('bLogin').onclick = async () => {
     $('mmCn').innerHTML = '<option value="">(chưa gán)</option>' + DM.ChiNhanh.map(c => `<option value="${esc(c.ma)}">${esc(c.ten)}</option>`).join('');
     ['fFrom','fTo','fCn'].forEach(id => $(id).onchange = load); $('fAuto').onchange = setAuto;
     showTab('tLive'); psCmd(); await load(); setAuto();
-  }catch(e){ alert('Không đăng nhập được: ' + e.message); }
+  }catch(e){ try{ sessionStorage.removeItem('qrPass'); }catch(_){} alert('Không đăng nhập được: ' + e.message); }
 };
 $('lPass').addEventListener('keydown', e => { if (e.key === 'Enter') $('bLogin').click(); });
+// Đăng nhập một lần cho cả phiên (admin / theo dõi / thiết kế)
+try{ const sp = sessionStorage.getItem('qrPass'); if (sp && $('lUrl').value) { $('lPass').value = sp; $('bLogin').click(); } }catch(e){}
+
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(t){
   document.querySelectorAll('nav button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t));

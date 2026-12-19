@@ -70,6 +70,7 @@
     <button class="sm" onclick="location.href='admin.html'">← Admin</button>
     <button class="sm" onclick="location.href='theodoi.html'">📊 Theo dõi thao tác</button>
     <button class="sm" style="border-color:var(--blue);color:var(--blue)">🔧 Thiết kế quy trình</button>
+    <button class="sm" onclick="try{sessionStorage.removeItem('qrPass')}catch(e){};location.href='admin.html'">Thoát</button>
   </div>
   <h1>Thiết kế quy trình tự động</h1>
   <div class="sub">Chọn quy trình → chỉnh các bước & điều kiện → bấm “Tạo file .ahk”. Mở “Chi tiết / giải thích” ở mỗi bước để xem đầu vào, các thao tác theo thứ tự, và ý nghĩa.</div>
@@ -109,6 +110,7 @@
 </dialog>
 
 <script>
+try{ if(!sessionStorage.getItem('qrPass')){ alert('Vui lòng đăng nhập ở trang Admin trước.'); location.href='admin.html'; } }catch(e){}
 const $=id=>document.getElementById(id);
 const REPORTS={rptBhyt_kb:"Phiếu BHYT",d_donthuoc:"Đơn thuốc",rptChidinhcls_kb:"Chỉ định CLS",rptNghiom:"Phiếu xét nghiệm"};
 const KINDS={key:"Nhấn phím",type:"Gõ vào ô",copy:"Copy sang ô",wait:"Chờ (ms)"};
