@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v26 - 18/12 (ghi toàn bộ nội dung màn hình)"
+PHIENBAN := "v28 - 19/12 (tách nguồn: người / máy quét / Trinasoft tự điền)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -56,6 +56,18 @@ if (VITRI = "")
 IP := ""
 
 OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false, OPT_CHITIET := false, OPT_TOANBO := false
+NGUNG := Map()      ; màn hình đã đủ dữ liệu: chỉ ghi nhẹ (chuỗi thao tác) để bắt bước mới
+
+; Màn hình hiện tại có nằm trong danh sách tạm ngưng ghi chi tiết?
+DangNgung(scr) {
+  global NGUNG
+  if (scr = "")
+    return false
+  for k in NGUNG
+    if InStr(scr, k)
+      return true
+  return false
+}
 winSeen := Map()
 goBuffer := "", goOcuaBuffer := 0
 paused := false
@@ -64,6 +76,29 @@ cur := 0               ; phiên hiện tại
 today := FormatTime(, "yyyy-MM-dd"), phienHomNay := 0, buocHomNay := 0
 lastAction := "", lastDlg := 0, focusH := 0, focusVal := "", focusLbl := ""
 cache := {main: 0, items: [], t: 0}
+; --- v28: tách NGUỒN dữ liệu của từng ô ---
+DEM := Map()           ; hwnd ô -> {nguoi, tatca, quet, dan, ds, chuot}: thao tác trong ô đó
+goT0 := 0, goT1 := 0, goN := 0, goH := 0   ; đo tốc độ gõ để nhận ra máy quét mã
+oTruoc := Map(), oTruocMain := 0           ; giá trị các ô ở lần đọc trước
+tuDien := Map(), tuDienT := 0              ; ô Trinasoft vừa tự điền (không ai thao tác), chờ ghi
+VUAROI := Map()                            ; ô người vừa thao tác (không tính là tự điền trong 3 giây)
+Dem(h) {
+  global DEM
+  if !h
+    return {nguoi: 0, tatca: 0, quet: 0, dan: 0, ds: 0, chuot: 0}
+  if !DEM.Has(h)
+    DEM[h] := {nguoi: 0, tatca: 0, quet: 0, dan: 0, ds: 0, chuot: 0}
+  return DEM[h]
+}
+OHienTai() {           ; ô đang có con trỏ trong cửa sổ Trinasoft (0 nếu không phải)
+  h := 0
+  try {
+    if !WinActive("ahk_exe Trinasoft.exe")
+      return 0
+    h := ControlGetFocus("A")
+  }
+  return h
+}
 http := 0, sending := 0, DOITEN := 0
 
 ; ---------- khay hệ thống ----------
@@ -95,24 +130,88 @@ GuiLanDau(*) {
 }
 
 ; Ghi phím gõ (tuỳ chọn OPT_PHIM): CHỈ trong Trinasoft, KHÔNG ghi ô mật khẩu
-ihook := InputHook("V")           ; V = không chặn phím, chỉ nghe
+ihook := InputHook("VI")          ; V = chỉ nghe; I = BỎ QUA phím do script AutoHotkey gửi -> chỉ còn người + máy quét
 ihook.OnChar := PhimChar
 ihook.Start()
+ihAll := InputHook("V")           ; nghe TẤT CẢ, kể cả script -> chênh lệch = phím do script gửi
+ihAll.OnChar := PhimAll
+ihAll.Start()
+PhimAll(ih, c) {
+  if paused
+    return
+  h := OHienTai()
+  if h
+    Dem(h).tatca += 1
+}
 PhimChar(ih, c) {
-  global goBuffer, goOcuaBuffer, focusH
-  if (!OPT_PHIM || paused)
+  global goBuffer, goOcuaBuffer, focusH, goT0, goT1, goN, goH
+  if paused
     return
-  if !WinActive("ahk_exe Trinasoft.exe")
+  h := OHienTai()
+  if !h
     return
-  if (focusH = 0)                 ; focusH=0 nghĩa là ô mật khẩu / không phải ô nhập -> bỏ
+  try {
+    if (InStr(WinGetClass(h), "EDIT") && (ControlGetStyle(h) & 0x20))   ; ô mật khẩu: không đếm, không ghi
+      return
+  }
+  Dem(h).nguoi += 1
+  t := A_TickCount
+  if (goN = 0 || h != goH || t - goT1 > 300)    ; chuỗi phím mới
+    goT0 := t, goN := 0, goH := h
+  goN += 1, goT1 := t
+  if (!OPT_PHIM || (cur && DangNgung(cur.scr)))
     return
-  goBuffer .= c, goOcuaBuffer := focusH
+  goBuffer .= c, goOcuaBuffer := h
+}
+; Máy quét mã gõ >= 5 ký tự, trung bình < 35 ms/ký tự; người gõ chậm hơn nhiều
+LaQuetMa() {
+  global goN, goT0, goT1
+  return goN >= 5 && (goT1 - goT0) / (goN - 1) < 35
 }
 FlushPhim() {
-  global goBuffer
-  if (goBuffer != "") {
-    ThemBuoc("Gõ", false, goBuffer)
-    goBuffer := ""
+  global goBuffer, goN, goH
+  quet := LaQuetMa()
+  if quet {
+    d := Dem(goH), d.quet += 1, d.nguoi := 0      ; ký tự của máy quét không tính là người gõ
+  }
+  if (goBuffer != "")
+    ThemBuoc(quet ? "Quét mã" : "Gõ", false, goBuffer)
+  else if quet
+    ThemBuoc("Quét mã")
+  goBuffer := "", goN := 0
+}
+FlushTuDien() {        ; ghi gộp các ô Trinasoft tự điền (chỉ ghi TÊN ô, không ghi giá trị)
+  global tuDien
+  if !tuDien.Count
+    return
+  ds := []
+  for h in tuDien
+    try ds.Push(NhanCua(h))
+  tuDien := Map()
+  ThemBuoc("Trinasoft tự điền " ds.Length " ô", false, Join(ds, ", "))
+}
+; So giá trị các ô với lần đọc trước: ô ĐỔI mà con trỏ không ở đó = chương trình tự điền
+SoSanhO(main) {
+  global cache, oTruoc, oTruocMain, focusH, tuDien, tuDienT, VUAROI, DEM
+  dauTien := (oTruocMain != main)
+  moi := Map()
+  for it in cache.items {
+    if !(InStr(it.cls, "EDIT") || InStr(it.cls, "COMBOBOX"))
+      continue
+    moi[it.h] := it.txt
+    nguoiCham := (VUAROI.Has(it.h) && A_TickCount - VUAROI[it.h] < 3000) || DEM.Has(it.h)
+    if (!dauTien && !nguoiCham && oTruoc.Has(it.h) && oTruoc[it.h] != it.txt && it.h != focusH && it.txt != "")
+      tuDien[it.h] := 1, tuDienT := A_TickCount
+  }
+  oTruoc := moi, oTruocMain := main
+  if (tuDien.Count && A_TickCount - tuDienT >= 1500)
+    FlushTuDien()
+}
+~^v:: NguonDan()
+NguonDan() {
+  if !paused && WinActive("ahk_exe Trinasoft.exe") {
+    Dem(OHienTai()).dan += 1
+    FlushPhim(), ThemBuoc("Dán (Ctrl+V)")
   }
 }
 
@@ -204,6 +303,7 @@ Poll() {
     }
     app := "Trinasoft", scr := ManHinhTrinasoft(hwnd)
     TheoDoiO(hwnd)
+    SoSanhO(hwnd)
   } else if OPT_KHAC {
     app := RegExReplace(exe, "i)\.exe$"), scr := SubStr(title, 1, 80)
     if (app = "chrome" || app = "msedge" || app = "firefox")
@@ -215,7 +315,7 @@ Poll() {
   if (!cur || cur.key != k) {
     KetThucPhien("đổi màn hình")
     cur := {key: k, app: app, scr: scr, t0: A_Now, tick: A_TickCount, steps: [], vals: [], msgs: []}
-    if (OPT_TOANBO && app = "Trinasoft")
+    if (OPT_TOANBO && app = "Trinasoft" && !DangNgung(scr))
       GhiToanBoMan(hwnd)
   }
 }
@@ -316,7 +416,7 @@ ManHinhTrinasoft(main) {
 
 ; Ghi ô đang nhập: khi rời ô thì ghi tên ô (và giá trị nếu bật tuỳ chọn)
 TheoDoiO(main) {
-  global focusH, focusVal, focusLbl
+  global focusH, focusVal, focusLbl, DEM, VUAROI
   h := 0
   try h := ControlGetFocus(main)
   if (h = focusH)
@@ -325,9 +425,18 @@ TheoDoiO(main) {
   if focusH {
     v := ""
     try v := ControlGetText(focusH)
+    d := DEM.Has(focusH) ? DEM.Delete(focusH) : Dem(0)
+    if (d.nguoi || d.quet || d.dan || d.ds || d.chuot || d.tatca)
+      VUAROI[focusH] := A_TickCount
     if (v != focusVal) {
       ghi := OPT_GIATRI ? (focusVal != "" ? focusVal " -> " v : v) : ""   ; giá trị TRƯỚC -> SAU khi sửa
-      ThemBuoc("Nhập [" focusLbl "]" (OPT_CHITIET ? DinhDanh(focusH, main) : ""), false, ghi)
+      ; nguồn: máy quét > người gõ > dán > chọn bằng danh sách/chuột > script > Trinasoft tự điền
+      src := d.quet ? "quét mã" : d.nguoi ? "gõ tay" : d.dan ? "dán" : (d.ds || d.chuot) ? "chọn" : (d.tatca > 0) ? "script" : ""
+      id := OPT_CHITIET ? DinhDanh(focusH, main) : ""
+      if (src = "")
+        ThemBuoc("Tự điền [" focusLbl "]" id, false, ghi)
+      else
+        ThemBuoc("Nhập [" focusLbl "] (" src ")" id, false, ghi)
     }
   }
   focusH := h, focusVal := "", focusLbl := ""
@@ -384,7 +493,7 @@ TheoDoiCuaSo() {
 
 ; Mã định danh ô/nút để nhắm khi tự động hoá: ClassNN + vị trí trong cửa sổ
 DinhDanh(ctl, win) {
-  if !OPT_CHITIET
+  if (!OPT_CHITIET || (cur && DangNgung(cur.scr)))
     return ""
   out := ""
   try {
@@ -400,6 +509,8 @@ GhiClick() {
     return
   try {
     MouseGetPos ,, &win, &ctl, 2
+    if WinActive("ahk_exe Trinasoft.exe")
+      Dem(OHienTai()).chuot += 1
     if !win || WinGetProcessName(win) != "Trinasoft.exe" || !ctl
       return
     c := WinGetClass(ctl), t := Trim(StrReplace(ControlGetText(ctl), "&"))
@@ -409,11 +520,13 @@ GhiClick() {
     else if (t = "toolStrip1" || InStr(c, "Window.8") && t = "")
       ThemBuoc("Bấm thanh công cụ/bảng" id)
     else if InStr(c, "COMBOBOX")
-      ThemBuoc("Mở danh sách [" NhanCua(ctl) "]" id)
+      Dem(ctl).ds += 1, ThemBuoc("Mở danh sách [" NhanCua(ctl) "]" id)
   }
 }
 GhiPhim(k) {
   if !paused && WinActive("ahk_exe Trinasoft.exe") {
+    if (k = "F4")
+      Dem(OHienTai()).ds += 1
     FlushPhim()
     ThemBuoc("Phím " k)
   }
@@ -437,9 +550,11 @@ ThemBuoc(s, laThongBao := false, giaTri := "") {
 }
 
 KetThucPhien(lydo := "", giuManHinh := false) {
-  global cur, queue, phienHomNay
+  global cur, queue, phienHomNay, DEM, VUAROI
   if !cur
     return
+  FlushTuDien()
+  DEM := Map(), VUAROI := Map()
   giay := Round((A_TickCount - cur.tick) / 1000)
   if (giay >= 2 || cur.steps.Length) {
     chuoi := "", n := 0
@@ -452,7 +567,7 @@ KetThucPhien(lydo := "", giuManHinh := false) {
     }
     queue.Push({ngay: FormatTime(cur.t0, "yyyy-MM-dd"), ungdung: cur.app, manhinh: cur.scr,
       batdau: FormatTime(cur.t0, "HH:mm:ss"), ketthuc: FormatTime(, "HH:mm:ss"), giay: giay,
-      sobuoc: cur.steps.Length, chuoi: chuoi, thongbao: Join(cur.msgs, " | "), chitiet: (OPT_GIATRI || OPT_TOANBO) ? Join(cur.vals, " | ") : ""})
+      sobuoc: cur.steps.Length, chuoi: chuoi, thongbao: Join(cur.msgs, " | "), chitiet: ((OPT_GIATRI || OPT_TOANBO) && !DangNgung(cur.scr)) ? Join(cur.vals, " | ") : ""})
     if (cur.app = "Trinasoft" && cur.steps.Length)
       phienHomNay++
     if (queue.Length > 3000)
@@ -508,7 +623,7 @@ GuiDuLieu(dongBo := false) {
   }
 }
 KiemTraGui() {
-  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, OPT_TOANBO, VITRI, DOITEN
+  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, OPT_TOANBO, VITRI, DOITEN, NGUNG
   if !sending
     return SetTimer(KiemTraGui, 0)
   try {
@@ -531,6 +646,12 @@ KiemTraGui() {
       OPT_PHIM := InStr(r, '"ghiPhim":true') > 0
       OPT_CHITIET := InStr(r, '"chiTiet":true') > 0
       OPT_TOANBO := InStr(r, '"toanBo":true') > 0
+      if RegExMatch(r, '"ngung":\[(.*?)\]', &mn) {
+        NGUNG := Map(), p := 1
+        while (p := RegExMatch(mn[1], '"((?:[^"\\]|\\.)*)"', &mi, p)) {
+          NGUNG[UnJ(mi[1])] := 1, p += StrLen(mi[0])
+        }
+      }
       if RegExMatch(r, '"vitri":"((?:[^"\\]|\\.)*)"', &m) && m[1] != "" {
         v := UnJ(m[1])
         if (v != VITRI) {
