@@ -23,6 +23,13 @@
   .hl{background:#fff4e5}
   .legend span{margin-right:14px;font-size:13px}
   details summary{cursor:pointer;color:#0b5394}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .kpi{background:#f4f6f8;border-radius:8px;padding:10px 12px}.kpi b{display:block;font-size:22px}.kpi span{font-size:12px;color:#556}
+  table.ck{width:100%;border-collapse:collapse;font-size:13px}table.ck th,table.ck td{border-bottom:1px solid #e3e7eb;padding:5px 6px;text-align:left;vertical-align:top}
+  table.ck th{background:#f4f6f8;font-weight:600}.ck .ok{color:#2e7d32;font-weight:600}.ck .no{color:#b45309}
+  .chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;white-space:nowrap}
+  .c-du{background:#e3f4e5;color:#1b5e20}.c-thieu{background:#fdf0d8;color:#8a4b00}.c-moi{background:#ece6fb;color:#4a2e9b}.c-hiem{background:#eef0f2;color:#556}.c-ngung{background:#e1ecf7;color:#0b5394}
+  .vt-h{margin:14px 0 6px;font-size:15px}.qtrow{cursor:pointer}.qtrow:hover{background:#fafbfc}.sub td{background:#fbfbfc}
 </style>
 </head>
 <body>
@@ -31,6 +38,7 @@
   <nav id="nav" class="hidden">
     <button data-tab="tLive" class="on">Máy đang làm việc</button>
     <button data-tab="tStat">Thống kê &amp; tối ưu</button>
+    <button data-tab="tPhu">✅ Kiểm soát dữ liệu</button>
     <button data-tab="tCfg">Cài đặt theo dõi</button>
     <button onclick="location.href='admin.html'">← Admin</button>
     <button onclick="location.href='thietke.html'">🔧 Thiết kế quy trình</button>
@@ -83,6 +91,26 @@
   </section>
 
   <!-- CÀI ĐẶT -->
+  <section id="tPhu" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b>Kiểm soát độ đủ dữ liệu để xây quy trình & phần mềm</b>
+        <span><span class="muted" id="pCap"></span> <button class="btn" id="pLoad" style="margin:0">Làm mới</button></span>
+      </div>
+      <p class="muted" style="margin:6px 0 10px">Mã: Vị trí (TD tiếp đón · KB khám bệnh · CLS · TN thu ngân · DU dược · BH BHYT · HC hành chính · QL quản lý) → Quy trình (KB-02) → Bước (KB-02.03). Quy trình đủ tiêu chí sẽ <b>tự tạm ngưng ghi chi tiết</b> trên máy con, chỉ ghi nhẹ để bắt bước mới; có bước mới thì tự mở thu lại. Đổi tên quy trình/bước trong sheet <code>PhanLoai</code> của Google Sheet.</p>
+      <div class="kpis" id="pKpi"></div>
+    </div>
+    <div class="card"><b>🔎 Cần thu thêm</b><div id="pCan" style="margin-top:6px"></div></div>
+    <div class="card"><b>☑ Checklist theo vị trí – quy trình</b> <span class="muted">(bấm vào một quy trình để xem từng bước)</span><div id="pList"></div></div>
+    <div class="card"><b>⚙ Ngưỡng “đủ dữ liệu”</b>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px;font-size:13px">
+        <div><b>Mỗi bước</b><br>Số lần ≥ <input id="nbLan" type="number" style="width:70px"> · Số ngày ≥ <input id="nbNgay" type="number" style="width:60px"><br>Số máy ≥ <input id="nbMay" type="number" style="width:60px"> · Người dùng ≥ <input id="nbUser" type="number" style="width:60px"></div>
+        <div><b>Mỗi quy trình</b><br>Số lượt ≥ <input id="nqLan" type="number" style="width:70px"> · Số ngày ≥ <input id="nqNgay" type="number" style="width:60px"><br>Số máy ≥ <input id="nqMay" type="number" style="width:60px"> · Người dùng ≥ <input id="nqUser" type="number" style="width:60px"><br>Ảnh chụp toàn bộ màn hình ≥ <input id="nqToan" type="number" style="width:60px"></div>
+        <div><b>Bước hiếm</b><br>Bước chiếm dưới <input id="nHiem" type="number" step="0.5" style="width:60px"> % số lượt của quy trình thì không bắt buộc đủ.</div>
+      </div>
+      <button class="btn" id="pSaveN">Lưu ngưỡng</button>
+    </div>
+  </section>
   <section id="tCfg" class="hidden">
     <div class="card">
       <b>Tuỳ chọn ghi nhận</b> <span class="muted">(áp dụng cho mọi máy trong vòng 1 phút)</span>
@@ -132,6 +160,7 @@
   <label>Tên vị trí</label><input id="mmVitri">
   <label>Chi nhánh</label><select id="mmCn"></select>
   <p class="muted" id="mmIp"></p>
+  <label style="font-weight:400;margin-top:8px"><input type="checkbox" id="mmOffice" style="width:auto"> Ghi cả thao tác <b>Excel / Word</b> trên máy này (copy / dán qua lại với Trinasoft, ô đang chọn, sửa ô). Chỉ Excel và Word, không ghi chương trình khác.</label>
   <label id="mmRemWrap" style="font-weight:400"><input type="checkbox" id="mmRemember" style="width:auto"> Ghi nhớ IP này cho chi nhánh đã chọn (máy mới cùng mạng sẽ tự nhận chi nhánh)</label>
   <button class="btn" id="mmSave">Lưu</button> <button class="btn sec" onclick="$('mMay').classList.add('hidden')">Huỷ</button>
   <button class="btn sec" id="mmDel" style="float:right">Xoá máy khỏi danh sách</button>
@@ -168,16 +197,19 @@ try{ const sp = sessionStorage.getItem('qrPass'); if (sp && $('lUrl').value) { $
 document.querySelectorAll('nav button[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
 function showTab(t){
   document.querySelectorAll('nav button[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === t));
-  ['tLive','tStat','tCfg'].forEach(id => $(id).classList.toggle('hidden', id !== t));
-  $('bar').classList.toggle('hidden', t === 'tCfg');
+  ['tLive','tStat','tPhu','tCfg'].forEach(id => $(id).classList.toggle('hidden', id !== t));
+  $('bar').classList.toggle('hidden', t === 'tCfg' || t === 'tPhu');
+  if (t === 'tPhu') loadPhu();
 }
 function psCmd(){
   const base = location.href.split('#')[0].split('?')[0].replace(/[^/]*$/, '');
   const an = $('psAn').checked;
   $('psAnWarn').style.display = an ? 'block' : 'none';
-  const ins = `$env:QR_URL='${URL_}';$env:QR_KEY='${KEY}';$env:QR_CN='${$('psCn').value}';$env:QR_BASE='${base}';$env:QR_AN='${an?1:0}';iwr -useb '${base}install.ps1'|iex`;
+  // PowerShell 2.0 (Win 7) không có iwr → dùng WebClient; ép TLS 1.2 cho GitHub
+  const tai = f => `[Net.ServicePointManager]::SecurityProtocol=3072;$w=New-Object Net.WebClient;$w.Encoding=[Text.Encoding]::UTF8;iex $w.DownloadString('${base}${f}?v='+(Get-Random))`;
+  const ins = `$env:QR_URL='${URL_}';$env:QR_KEY='${KEY}';$env:QR_CN='${$('psCn').value}';$env:QR_BASE='${base}';$env:QR_AN='${an?1:0}';` + tai('install.ps1');
   $('psInstall').value = ins;
-  $('psRemove').value = `iwr -useb '${base}uninstall.ps1'|iex`;
+  $('psRemove').value = tai('uninstall.ps1');
 }
 window.cp = id => { const el = $(id); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } alert('Đã sao chép.'); };
 function setAuto(){ clearInterval(timer); const s = +$('fAuto').value; if (s) timer = setInterval(load, s * 1000); }
@@ -218,7 +250,7 @@ function renderLive(){
     groups[cn].sort((a,b) => a.m.vitri.localeCompare(b.m.vitri)).map(({m, s}) => `<div class="may ${s.c}">
       <button class="btn sec small edit" onclick="editMay('${esc(m.id)}')">✏</button>
       <h3>${s.d} ${esc(m.vitri || m.tenmay)}</h3>
-      <div class="muted">${esc(s.t)} · ${esc(m.tenmay)}${m.ip ? ' · IP ' + esc(m.ip) : ''}${m.phienban ? ' · <b style="color:#0f6b33">'+esc(m.phienban)+'</b>' : ' · <span class="warn">bản cũ (chưa rõ)</span>'}</div>
+      <div class="muted">${esc(s.t)} · ${esc(m.tenmay)}${m.ip ? ' · IP ' + esc(m.ip) : ''}${m.phienban ? ' · <b style="color:#0f6b33">'+esc(m.phienban)+'</b>' : ' · <span class="warn">bản cũ (chưa rõ)</span>'}${m.office ? ' · <b style="color:#1d6f42">📊 Excel/Word</b>' : ''}</div>
       ${!m.chinhanh ? `<div class="warn">Chưa gán chi nhánh${goiY(m) ? ' – gợi ý: <b>' + esc(cnName(goiY(m))) + '</b>' : ''} (bấm ✏)</div>` : ''}
       <div class="scr">${esc(m.ungdung)}${m.manhinh ? ' – ' + esc(m.manhinh) : ''}</div>
       <div class="last">${esc(m.thaotaccuoi)}</div>
@@ -236,7 +268,7 @@ window.editMay = id => {
   const m = DATA.may.find(x => x.id === id); if (!m) return;
   editId = id; $('mmId').textContent = 'Mã máy: ' + m.id + ' · Tên Windows: ' + m.tenmay;
   $('mmVitri').value = (m.vitri === m.tenmay ? '' : m.vitri); $('mmVitri').placeholder = 'VD: Thu ngân 1';
-  $('mmCn').value = m.chinhanh || goiY(m);
+  $('mmCn').value = m.chinhanh || goiY(m); $('mmOffice').checked = !!m.office;
   $('mmIp').textContent = m.ip ? 'IP nhà mạng: ' + m.ip + (goiY(m) ? ' → gợi ý: ' + cnName(goiY(m)) : ' (chưa có chi nhánh nào dùng IP này)') : 'Chưa nhận được IP';
   $('mmRemember').checked = !!m.ip && !goiY(m); $('mmRemWrap').classList.toggle('hidden', !m.ip);
   $('mMay').classList.remove('hidden'); $('mmVitri').focus();
@@ -244,7 +276,7 @@ window.editMay = id => {
 $('mmSave').onclick = async () => {
   const m = DATA.may.find(x => x.id === editId) || {};
   try{
-    await call({action:'saveMay', id:editId, vitri:$('mmVitri').value.trim() || m.tenmay, chinhanh:$('mmCn').value});
+    await call({action:'saveMay', id:editId, vitri:$('mmVitri').value.trim() || m.tenmay, chinhanh:$('mmCn').value, office:$('mmOffice').checked});
     if ($('mmRemember').checked && m.ip && $('mmCn').value){       // ghi nhớ IP cho chi nhánh: máy mới cùng IP tự nhận
       const rows = DM.ChiNhanh.map(c => Object.assign({}, c));
       const c = rows.find(c => c.ma === $('mmCn').value);
@@ -387,6 +419,60 @@ $('bDl').onclick = async (ev) => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + txt], {type:'text/plain'}));
     a.download = 'GhiQuyTrinh_' + boDau($('dlCn').value) + '.ahk'; a.click();
   }catch(e){ alert('Không tải được: ' + e.message); }
+};
+
+/* ===== Kiểm soát độ đủ dữ liệu ===== */
+const TC = {lan:'lượt/lần', ngay:'ngày', may:'máy', user:'người dùng', toanbo:'ảnh toàn bộ'};
+const CHIP = {du:'<span class="chip c-du">Đủ</span>', thieu:'<span class="chip c-thieu">Thiếu</span>', moi:'<span class="chip c-moi">Phát sinh mới</span>', hiem:'<span class="chip c-hiem">Hiếm – không bắt buộc</span>'};
+let PHU = null;
+function oTc(m, n, k){ const v = m[k] || 0, c = n[k]; return c == null ? '' : `<span class="${v >= c ? 'ok' : 'no'}">${v >= c ? '✓ ' + v : v + '/' + c}</span>`; }
+async function loadPhu(){
+  $('pCap').textContent = 'Đang tải…';
+  try{ PHU = await call({action:'phuDu'}); if (!PHU.ok) throw new Error(PHU.err || 'lỗi'); }
+  catch(e){ $('pCap').textContent = 'Không tải được: ' + e.message + ' (máy chủ cần bản v35)'; return; }
+  const N = PHU.nguong;
+  [['nbLan',N.buoc.lan],['nbNgay',N.buoc.ngay],['nbMay',N.buoc.may],['nbUser',N.buoc.user],['nqLan',N.quytrinh.lan],['nqNgay',N.quytrinh.ngay],['nqMay',N.quytrinh.may],['nqUser',N.quytrinh.user],['nqToan',N.quytrinh.toanbo],['nHiem',Math.round(N.hiem*1000)/10]].forEach(([id,v]) => $(id).value = v);
+  renderPhu();
+}
+function renderPhu(){
+  const N = PHU.nguong, qts = [].concat(...PHU.vitri.map(v => v.quytrinh)), bs = [].concat(...qts.map(q => q.buocs));
+  $('pCap').textContent = 'Cập nhật ' + PHU.capNhat + ' · ' + (PHU.ver || '');
+  const k = (n, t) => `<div class="kpi"><b>${n}</b><span>${t}</span></div>`;
+  $('pKpi').innerHTML = k(PHU.vitri.filter(v => v.du).length + '/' + PHU.vitri.length, 'vị trí đủ dữ liệu')
+    + k(qts.filter(q => q.du).length + '/' + qts.length, 'quy trình đủ dữ liệu')
+    + k(bs.filter(b => b.du).length + '/' + bs.filter(b => !b.hiem).length, 'bước đủ (không tính bước hiếm)')
+    + k(qts.filter(q => q.ngung).length, 'quy trình đang tạm ngưng ghi chi tiết')
+    + k(bs.filter(b => b.moi).length, 'bước phát sinh mới cần thu');
+  // Cần thu thêm
+  const can = qts.filter(q => !q.du && q.ep !== 'ngung').sort((a, b) => b.tong.lan - a.tong.lan).map(q => {
+    const ly = q.thieu.map(t => `${TC[t.tieuchi]} ${t.co}/${t.can}`);
+    if (q.soBuocThieu) ly.push(`${q.soBuocThieu} bước chưa đủ`);
+    if (q.soMoi) ly.push(`<span class="chip c-moi">${q.soMoi} bước mới</span>`);
+    return `<li><b>${esc(q.ma)}</b> ${esc(q.ten)} — ${ly.join(' · ')}</li>`;
+  });
+  $('pCan').innerHTML = can.length ? `<ul style="margin:4px 0;padding-left:18px">${can.join('')}</ul>` : '<p class="ok">Tất cả quy trình đã đủ dữ liệu.</p>';
+  // Checklist
+  $('pList').innerHTML = PHU.vitri.map(v => `<div class="vt-h"><b>${esc(v.ma)} · ${esc(v.ten)}</b> ${v.du ? CHIP.du : CHIP.thieu}</div>
+    <table class="ck"><tr><th>Mã</th><th>Quy trình</th><th>Lượt</th><th>Ngày</th><th>Máy</th><th>Người dùng</th><th>Ảnh toàn bộ</th><th>Bước đủ</th><th>Trạng thái</th><th>Thu thập</th></tr>
+    ${v.quytrinh.map(q => {
+      const nb = q.buocs.filter(b => !b.hiem).length, nd = q.buocs.filter(b => b.du).length;
+      const st = q.du ? CHIP.du : q.soMoi ? CHIP.moi : CHIP.thieu;
+      return `<tr class="qtrow" data-q="${esc(q.ma)}"><td><b>${esc(q.ma)}</b></td><td>${esc(q.ten)}</td><td>${oTc(q.tong,N.quytrinh,'lan')}</td><td>${oTc(q.tong,N.quytrinh,'ngay')}</td><td>${oTc(q.tong,N.quytrinh,'may')}</td><td>${oTc(q.tong,N.quytrinh,'user')}</td><td>${oTc(q.tong,N.quytrinh,'toanbo')}</td>
+        <td><span class="${q.soBuocThieu ? 'no' : 'ok'}">${nd}/${nb}</span></td><td>${st}${q.ngung ? ' <span class="chip c-ngung">Đang ngưng</span>' : ''}</td>
+        <td onclick="event.stopPropagation()"><select data-ep="${esc(q.ma)}" style="width:auto"><option value="auto" ${q.ep==='auto'?'selected':''}>Tự động</option><option value="thu" ${q.ep==='thu'?'selected':''}>Luôn thu</option><option value="ngung" ${q.ep==='ngung'?'selected':''}>Ngưng</option></select></td></tr>
+        <tr class="sub hidden" data-sub="${esc(q.ma)}"><td colspan="10">${q.buocs.length ? `<table class="ck"><tr><th>Mã bước</th><th>Bước</th><th>Lần</th><th>Ngày</th><th>Máy</th><th>Người dùng</th><th>Trạng thái</th></tr>${q.buocs.map(b => `<tr><td>${esc(b.ma)}</td><td>${esc(b.ten)}</td><td>${oTc(b,N.buoc,'lan')}</td><td>${oTc(b,N.buoc,'ngay')}</td><td title="${esc(b.dsMay)}">${oTc(b,N.buoc,'may')}</td><td title="${esc(b.dsUser)}">${oTc(b,N.buoc,'user')}</td><td>${CHIP[b.trangthai]}</td></tr>`).join('')}</table>` : '<span class="muted">Chưa có bước nào.</span>'}
+          <p class="muted" style="margin:6px 0 0">Máy: ${esc(q.tong.dsMay || '—')} · Người dùng: ${esc(q.tong.dsUser || '—')}${q.datLuc ? ' · Đạt đủ lần đầu: ' + esc(q.datLuc) : ''}</p></td></tr>`;
+    }).join('')}</table>`).join('');
+  document.querySelectorAll('#pList .qtrow').forEach(r => r.onclick = () => { const s = document.querySelector(`#pList tr[data-sub="${r.dataset.q}"]`); if (s) s.classList.toggle('hidden'); });
+  document.querySelectorAll('#pList select[data-ep]').forEach(sel => sel.onchange = async () => {
+    try{ await call({action:'setEp', quytrinh: sel.dataset.ep, che: sel.value}); await loadPhu(); }catch(e){ alert('Không lưu được: ' + e.message); }
+  });
+}
+$('pLoad').onclick = loadPhu;
+$('pSaveN').onclick = async () => {
+  const v = id => Number($(id).value) || 0;
+  const nguong = {buoc:{lan:v('nbLan'),ngay:v('nbNgay'),may:v('nbMay'),user:v('nbUser')}, quytrinh:{lan:v('nqLan'),ngay:v('nqNgay'),may:v('nqMay'),user:v('nqUser'),toanbo:v('nqToan')}, hiem:v('nHiem')/100};
+  try{ await call({action:'saveNguong', nguong}); await loadPhu(); alert('Đã lưu ngưỡng. Máy con nhận danh sách ngưng mới trong ~5 phút.'); }catch(e){ alert('Không lưu được: ' + e.message); }
 };
 </script>
 </body>

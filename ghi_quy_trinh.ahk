@@ -10,7 +10,8 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v29.1 - 21/12 (nguồn theo thiết bị + ngữ cảnh click)"
+PHIENBAN := "v30 - 21/12 (thêm Excel/Word theo máy)"
+; PHIENBAN cũ: "v29.1 - 21/12 (nguồn theo thiết bị + ngữ cảnh click)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -55,7 +56,7 @@ if (VITRI = "")
   VITRI := A_ComputerName
 IP := ""
 
-OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false, OPT_CHITIET := false, OPT_TOANBO := false
+OPT_GIATRI := true, OPT_KHAC := true, OPT_PHIM := false, OPT_CHITIET := false, OPT_TOANBO := false, OPT_OFFICE := false   ; OPT_OFFICE: admin bật riêng cho từng máy
 NGUNG := Map()      ; màn hình đã đủ dữ liệu: chỉ ghi nhẹ (chuỗi thao tác) để bắt bước mới
 
 ; Màn hình hiện tại có nằm trong danh sách tạm ngưng ghi chi tiết?
@@ -248,6 +249,124 @@ UiaProp(el, pid) {
   }
   return Trim(SubStr(s, 1, 60))
 }
+
+; ============================================================
+; EXCEL / WORD (chỉ khi admin bật "Ghi Excel/Word" cho máy này)
+; Lấy vị trí bằng COM của Office (file, sheet, ô, trang) chỉ vào lúc
+; đổi ô / copy / dán / click - không ghi chương trình nào khác.
+; ============================================================
+OF_SEL := "", OF_SHEET := "", OF_FILE := "", OF_VAL := "", OF_GO := 0, OF_DAN := 0
+LASTCOPY := 0
+OfficeApp(w := "A") {          ; "Excel" / "Word" / "" (chỉ khi đã bật cho máy này)
+  if !OPT_OFFICE
+    return ""
+  try {
+    e := StrUpper(WinGetProcessName(w))
+    return e = "EXCEL.EXE" ? "Excel" : e = "WINWORD.EXE" ? "Word" : ""
+  }
+  return ""
+}
+ExcelViTri(layGT := false) {
+  try {
+    xl := ComObjActive("Excel.Application")
+    r := {file: xl.ActiveWorkbook.Name, sheet: xl.ActiveSheet.Name, addr: "", rows: 0, cols: 0, val: ""}
+    try {
+      s := xl.Selection
+      r.addr := s.Address(0, 0), r.rows := s.Rows.Count, r.cols := s.Columns.Count
+      if (layGT && r.rows = 1 && r.cols = 1)
+        r.val := String(s.Formula)
+    }
+    return r
+  }
+  return 0
+}
+ExcelGiaTri(sheet, addr) {
+  try return String(ComObjActive("Excel.Application").ActiveWorkbook.Sheets[sheet].Range[addr].Formula)
+  return "?"
+}
+WordViTri() {
+  try {
+    wd := ComObjActive("Word.Application"), s := wd.Selection
+    r := {file: wd.ActiveDocument.Name, trang: "", dong: "", kytu: 0}
+    try r.trang := s.Information(3), r.dong := s.Information(10), r.kytu := s.End - s.Start
+    return r
+  }
+  return 0
+}
+MoTaViTri(app) {               ; mô tả chỗ đang chọn, dùng cho copy / dán
+  if (app = "Excel") {
+    if (x := ExcelViTri())
+      return "Excel " x.file " › " x.sheet "!" x.addr (x.rows * x.cols > 1 ? " (" x.rows "×" x.cols ")" : "")
+  } else if (app = "Word") {
+    if (x := WordViTri())
+      return "Word " x.file " trang " x.trang " dòng " x.dong (x.kytu ? " (" x.kytu " ký tự)" : "")
+  } else if (app = "Trinasoft") {
+    h := OHienTai()
+    return "Trinasoft [" (h ? NhanCua(h) : "?") "]"
+  }
+  return ""
+}
+; Poll gọi mỗi giây khi Excel đang mở: đổi ô -> ghi ô cũ có bị sửa không, rồi ô mới
+TheoDoiExcel() {
+  global OF_SEL, OF_SHEET, OF_FILE, OF_VAL, OF_GO, OF_DAN
+  x := ExcelViTri(true)
+  if (!x || x.addr = "")
+    return
+  if (x.addr = OF_SEL && x.sheet = OF_SHEET && x.file = OF_FILE)
+    return
+  if (OF_SEL != "" && OF_FILE = x.file && !InStr(OF_SEL, ":")) {
+    moi := ExcelGiaTri(OF_SHEET, OF_SEL)
+    if (moi != "?" && moi != OF_VAL) {
+      src := OF_DAN ? "dán" : OF_GO ? "gõ tay" : "khác"
+      ThemBuoc("Sửa ô [" OF_SHEET "!" OF_SEL "] (" src ")", false, OPT_GIATRI ? (OF_VAL != "" ? OF_VAL " -> " moi : moi) : "")
+    }
+  }
+  ThemBuoc("Ô [" x.sheet "!" x.addr "]", false, x.rows * x.cols > 1 ? x.rows "×" x.cols : "")
+  OF_SEL := x.addr, OF_SHEET := x.sheet, OF_FILE := x.file, OF_VAL := x.val, OF_GO := 0, OF_DAN := 0
+}
+; Copy (Ctrl+C, chuột phải, menu...): ghi nguồn + nội dung (nếu bật ghi giá trị)
+OnClipboardChange(ClipDoi)
+ClipDoi(loai) {
+  global LASTCOPY
+  if (paused || loai != 1)
+    return
+  try {
+    w := WinExist("A"), e := WinGetProcessName(w)
+  } catch
+    return
+  app := (e = "Trinasoft.exe") ? "Trinasoft" : OfficeApp(w)
+  if (app = "") {
+    LASTCOPY := {src: "chương trình khác", t: A_TickCount, txt: ""}   ; không ghi nội dung chương trình khác
+    return
+  }
+  ; chỉ ghi copy trong Trinasoft khi máy có bật Excel/Word (để biết dữ liệu đi đâu)
+  if (app = "Trinasoft" && !OPT_OFFICE)
+    return
+  txt := ""
+  try txt := A_Clipboard
+  mt := MoTaViTri(app)
+  LASTCOPY := {src: mt, t: A_TickCount, txt: txt}
+  ThemBuoc("Copy [" mt "]", false, OPT_GIATRI ? RutGon(txt) : StrLen(txt) " ký tự")
+}
+RutGon(s) {
+  s := RegExReplace(s, "\R", " ⏎ "), s := StrReplace(s, "`t", " ⇥ ")
+  return StrLen(s) > 200 ? SubStr(s, 1, 200) "…" : s
+}
+NguonCopy() {                  ; mô tả lần copy gần nhất (trong 30 phút)
+  if (!LASTCOPY || A_TickCount - LASTCOPY.t > 1800000)
+    return ""
+  return " ← " LASTCOPY.src
+}
+GhiClickOffice(info) {
+  try {
+    dev := NguonChuot(info.nut, info.t), u := info.uia
+    pm := (dev = 0) ? "(phần mềm) " : ""
+    ten := u.ten != "" ? u.ten : (u.loai != "" ? u.loai : "vùng trống")
+    ct := "điểm " info.x "," info.y (LoaiThietBi(dev) != "" ? " · " LoaiThietBi(dev) : "") (u.loai != "" ? " · " u.loai : "")
+    ThemBuoc(pm (info.nut = "R" ? "Click phải " : info.dbl ? "Double-click " : "Click ") info.app " [" SubStr(ten, 1, 60) "]", false, ct)
+  }
+}
+
 KiemO() {              ; con trỏ đã sang ô khác? -> ghi ô vừa rời ngay lập tức
   global focusH
   if paused
@@ -297,6 +416,7 @@ CapNhatTip()
 if (AN != "1")
 TrayTip "Máy " VITRI " đang ghi nhận thao tác để cải tiến quy trình.", "Ghi nhận thao tác"
 
+try ProcessSetPriority "BelowNormal"     ; nhường máy cho Trinasoft
 SetTimer Poll, 1000
 SetTimer GuiDuLieu, 60000          ; gửi mỗi 60 giây (KHÔNG đặt timer thứ 2 cho GuiDuLieu, sẽ bị đè!)
 SetTimer GuiLanDau, -5000          ; gửi lần đầu sau 5 giây (dùng hàm riêng để không đè timer trên)
@@ -331,8 +451,11 @@ PhimChar(ih, c) {
     return
   KiemO()
   h := OHienTai()
-  if !h
+  if !h {
+    if (OfficeApp() != "")
+      PhimOffice(c)
     return
+  }
   try {
     if (InStr(WinGetClass(h), "EDIT") && (ControlGetStyle(h) & 0x20))   ; ô mật khẩu: không đếm, không ghi
       return
@@ -370,6 +493,28 @@ FlushPhim() {
   else if quet
     ThemBuoc("Quét mã", false, tb)
   goBuffer := "", goN := 0
+}
+; Gõ trong Excel/Word: gộp thành 1 bước "Gõ" (người / máy quét / phần mềm theo thiết bị)
+OFB := "", OFN := 0, OFT0 := 0, OFT1 := 0
+PhimOffice(c) {
+  global OFB, OFN, OFT0, OFT1, OF_GO
+  t := A_TickCount
+  if (OFN && t - OFT1 > 3000)
+    FlushPhimOffice()
+  if !OFN
+    OFT0 := t
+  OFN += 1, OFT1 := t, OF_GO := 1
+  if (Ord(c) != 8)
+    OFB .= c
+}
+FlushPhimOffice() {
+  global OFB, OFN, OFT0, OFT1
+  if !OFN
+    return
+  dev := ThietBiChuoi(OFT0, OFT1)
+  quet := (OFN >= 5 && (OFT1 - OFT0) / (OFN - 1) < 35) || (dev > 0 && MAYQUET_TEN.Has(TenThietBi(dev)))
+  ThemBuoc(dev = 0 ? "Gõ (phần mềm)" : quet ? "Quét mã" : "Gõ", false, (OPT_GIATRI ? RutGon(OFB) : OFN " ký tự") (LoaiThietBi(dev) != "" ? " · " LoaiThietBi(dev) : ""))
+  OFB := "", OFN := 0
 }
 FlushTuDien() {        ; ghi gộp các ô Trinasoft tự điền (chỉ ghi TÊN ô, không ghi giá trị)
   global tuDien
@@ -410,9 +555,16 @@ SoSanhO(main) {
 }
 ~^v:: NguonDan()
 NguonDan() {
-  if !paused && WinActive("ahk_exe Trinasoft.exe") {
-    DemO(OHienTai()).dan += 1
-    FlushPhim(), ThemBuoc("Dán (Ctrl+V)")
+  global OF_DAN
+  if paused
+    return
+  if WinActive("ahk_exe Trinasoft.exe") {
+    h := OHienTai()
+    DemO(h).dan += 1
+    FlushPhim(), ThemBuoc("Dán (Ctrl+V)" (h ? " [" NhanCua(h) "]" : "") NguonCopy(), false, (OPT_GIATRI && LASTCOPY) ? RutGon(LASTCOPY.txt) : "")
+  } else if ((oa := OfficeApp()) != "") {
+    FlushPhimOffice(), OF_DAN := 1
+    ThemBuoc("Dán (Ctrl+V) vào [" MoTaViTri(oa) "]" NguonCopy())
   }
 }
 
@@ -425,7 +577,18 @@ ChupClick(nut) {
   try {
     CoordMode "Mouse", "Screen"
     MouseGetPos &x, &y, &win, &ctl, 2
-    if !win || WinGetProcessName(win) != "Trinasoft.exe"
+    if !win
+      return
+    if ((oa := OfficeApp(win)) != "") {
+      FlushPhimOffice()
+      t := A_TickCount, dct := DllCall("GetDoubleClickTime", "UInt")
+      dbl := (nut = "L" && t - LC_T <= dct && Abs(x - LC_X) <= 4 && Abs(y - LC_Y) <= 4)
+      if (nut = "L")
+        LC_H := 0, LC_T := dbl ? 0 : t, LC_X := x, LC_Y := y
+      SetTimer(GhiClickOffice.Bind({nut: nut, x: x, y: y, t: t, dbl: dbl, app: oa, uia: UiaTai(x, y)}), -60)
+      return
+    }
+    if WinGetProcessName(win) != "Trinasoft.exe"
       return
     t := A_TickCount
     if (nut = "L") {
@@ -529,8 +692,13 @@ DangKyPhim() {
 DangKyPhim()
 ; Phím do NGƯỜI nhấn thật (GetKeyState "P") hay do Trinasoft tự gửi (vd Enter -> Tab)
 GhiPhimHK(ten, phim, *) {
-  if paused || !WinActive("ahk_exe Trinasoft.exe")
+  if paused
     return
+  if !WinActive("ahk_exe Trinasoft.exe") {
+    if (OfficeApp() = "")
+      return
+    FlushPhimOffice()
+  }
   vatLy := true
   try vatLy := GetKeyState(phim, "P")
   KiemO(), FlushPhim()                    ; chốt ô và chuỗi gõ TRƯỚC khi phím có tác dụng
@@ -592,7 +760,7 @@ TamDung(*) {
 
 ; ---------- vòng kiểm tra mỗi giây ----------
 Poll() {
-  global cur, lastDlg, today, phienHomNay, buocHomNay
+  global cur, lastDlg, today, phienHomNay, buocHomNay, OF_SEL
   if paused
     return
   d := FormatTime(, "yyyy-MM-dd")
@@ -622,6 +790,15 @@ Poll() {
     app := "Trinasoft", scr := ManHinhTrinasoft(hwnd)
     TheoDoiO(hwnd)
     SoSanhO(hwnd)
+  } else if ((oa := OfficeApp(hwnd)) != "") {
+    app := oa, scr := ""
+    if (oa = "Excel") {
+      if (x := ExcelViTri())
+        scr := x.file " › " x.sheet
+    } else if (x := WordViTri())
+      scr := x.file
+    if (scr = "")
+      scr := SubStr(title, 1, 80)
   } else if OPT_KHAC {
     app := RegExReplace(exe, "i)\.exe$"), scr := SubStr(title, 1, 80)
     if (app = "chrome" || app = "msedge" || app = "firefox")
@@ -631,11 +808,16 @@ Poll() {
   }
   k := app "|" scr
   if (!cur || cur.key != k) {
+    FlushPhimOffice()
     KetThucPhien("đổi màn hình")
     cur := {key: k, app: app, scr: scr, t0: A_Now, tick: A_TickCount, steps: [], vals: [], msgs: []}
+    if (app = "Excel")
+      OF_SEL := ""
     if (OPT_TOANBO && app = "Trinasoft" && !DangNgung(scr))
       GhiToanBoMan(hwnd)
   }
+  if (app = "Excel")
+    TheoDoiExcel()
 }
 
 ; Ghi TOÀN BỘ nội dung các ô trên màn hình (tuỳ chọn OPT_TOANBO).
@@ -734,7 +916,7 @@ ManHinhTrinasoft(main) {
 
 ; Ghi ô đang nhập: khi rời ô thì ghi tên ô (và giá trị nếu bật tuỳ chọn)
 TheoDoiO(main) {
-  global focusH, focusVal, focusLbl, DEM, VUAROI
+  global focusH, focusVal, focusLbl, DEM, VUAROI, LASTCOPY
   h := 0
   try h := ControlGetFocus(main)
   if (h = focusH)
@@ -750,6 +932,8 @@ TheoDoiO(main) {
       ghi := OPT_GIATRI ? (focusVal != "" ? focusVal " -> " v : v) : ""   ; giá trị TRƯỚC -> SAU khi sửa
       ; nguồn: máy quét > người gõ > dán > chọn bằng danh sách/chuột > script > Trinasoft tự điền
       src := d.quet ? "quét mã" : d.nguoi ? "gõ tay" : d.dan ? "dán" : (d.ds || d.chuot) ? "chọn" : (d.tatca > 0) ? "script" : ""
+      if (src != "quét mã" && src != "gõ tay" && LASTCOPY && LASTCOPY.txt != "" && Trim(v) != "" && Trim(LASTCOPY.txt) = Trim(v))
+        src := "dán" NguonCopy()          ; dán bằng chuột phải / menu: giá trị trùng nội dung vừa copy
       id := OPT_CHITIET ? DinhDanh(focusH, main) : ""
       if (src = "")
         ThemBuoc("Tự điền [" focusLbl "]" id, false, ghi)
@@ -920,7 +1104,7 @@ GuiDuLieu(dongBo := false) {
   }
 }
 KiemTraGui() {
-  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, OPT_TOANBO, VITRI, DOITEN, NGUNG
+  global sending, OPT_GIATRI, OPT_KHAC, OPT_PHIM, OPT_CHITIET, OPT_TOANBO, OPT_OFFICE, VITRI, DOITEN, NGUNG
   if !sending
     return SetTimer(KiemTraGui, 0)
   try {
@@ -943,6 +1127,7 @@ KiemTraGui() {
       OPT_PHIM := InStr(r, '"ghiPhim":true') > 0
       OPT_CHITIET := InStr(r, '"chiTiet":true') > 0
       OPT_TOANBO := InStr(r, '"toanBo":true') > 0
+      OPT_OFFICE := InStr(r, '"office":true') > 0
       if RegExMatch(r, '"ngung":\[(.*?)\]', &mn) {
         NGUNG := Map(), p := 1
         while (p := RegExMatch(mn[1], '"((?:[^"\\]|\\.)*)"', &mi, p)) {
