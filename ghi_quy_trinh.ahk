@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v28.2 - 20/12 (tách nguồn: người / máy quét / Trinasoft tự điền)"
+PHIENBAN := "v29 - 20/12 (nguồn theo thiết bị + ngữ cảnh click)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -81,7 +81,169 @@ DEM := Map()           ; hwnd ô -> {nguoi, tatca, quet, dan, ds, chuot}: thao t
 goT0 := 0, goT1 := 0, goN := 0, goH := 0   ; đo tốc độ gõ để nhận ra máy quét mã
 oTruoc := Map(), oTruocMain := 0           ; giá trị các ô ở lần đọc trước
 tuDien := Map(), tuDienT := 0              ; ô Trinasoft vừa tự điền (không ai thao tác), chờ ghi
+LC_H := 0, LC_T := 0, LC_X := 0, LC_Y := 0  ; click trước (nhận double-click)
 VUAROI := Map()                            ; ô người vừa thao tác (không tính là tự điền trong 3 giây)
+; ================= v29: NGUỒN TÍN HIỆU THEO THIẾT BỊ (Raw Input) =================
+; Windows gắn mỗi phím / click với THIẾT BỊ phát ra nó. Phím do phần mềm gửi (Trinasoft, script,
+; điều khiển từ xa) không có thiết bị (hDevice = 0).
+RI_K := [], RI_M := []                     ; phím xuống / nút chuột thả gần đây {vk|nut, dev, t}
+RI_TEN := Map()                            ; hDevice -> tên rút gọn (VID_xxxx&PID_yyyy)
+MAYQUET_TEN := Map()                       ; tên thiết bị đã học là MÁY QUÉT (lưu trong may_quet.txt)
+try {
+  for ln in StrSplit(FileRead(A_ScriptDir "\may_quet.txt", "UTF-8"), "`n", "`r")
+    if (Trim(ln) != "")
+      MAYQUET_TEN[Trim(ln)] := 1
+}
+RI_Gui := Gui("+ToolWindow -Caption")
+DangKyRaw() {
+  global RI_Gui
+  sz := 8 + A_PtrSize                      ; RAWINPUTDEVICE
+  rid := Buffer(2 * sz, 0)
+  NumPut("UShort", 1, "UShort", 6, "UInt", 0x100, "Ptr", RI_Gui.Hwnd, rid, 0)    ; bàn phím, RIDEV_INPUTSINK
+  NumPut("UShort", 1, "UShort", 2, "UInt", 0x100, "Ptr", RI_Gui.Hwnd, rid, sz)   ; chuột
+  return DllCall("RegisterRawInputDevices", "Ptr", rid, "UInt", 2, "UInt", sz)
+}
+RAW_OK := false
+try RAW_OK := DangKyRaw()
+OnMessage(0x00FF, NhanRaw)
+NhanRaw(wParam, lParam, *) {
+  global RI_K, RI_M
+  hs := 8 + 2 * A_PtrSize                  ; RAWINPUTHEADER
+  sz := 0
+  DllCall("GetRawInputData", "Ptr", lParam, "UInt", 0x10000003, "Ptr", 0, "UInt*", &sz, "UInt", hs)
+  if (sz = 0 || sz > 512)
+    return
+  buf := Buffer(sz, 0)
+  if (DllCall("GetRawInputData", "Ptr", lParam, "UInt", 0x10000003, "Ptr", buf, "UInt*", &sz, "UInt", hs) <= 0)
+    return
+  typ := NumGet(buf, 0, "UInt"), dev := NumGet(buf, 8, "Ptr"), t := A_TickCount
+  if (typ = 1) {                           ; bàn phím
+    fl := NumGet(buf, hs + 2, "UShort"), vk := NumGet(buf, hs + 6, "UShort")
+    if !(fl & 1) {                         ; chỉ lấy phím XUỐNG
+      RI_K.Push({vk: vk, dev: dev, t: t})
+      if (RI_K.Length > 80)
+        RI_K.RemoveAt(1)
+    }
+  } else if (typ = 0) {                    ; chuột
+    bf := NumGet(buf, hs + 4, "UShort")
+    if (bf & 0x000A) {                     ; thả nút trái (0x2) / phải (0x8)
+      RI_M.Push({nut: (bf & 0x2) ? "L" : "R", dev: dev, t: t})
+      if (RI_M.Length > 20)
+        RI_M.RemoveAt(1)
+    }
+  }
+}
+TenThietBi(dev) {
+  global RI_TEN
+  if !dev
+    return "phần mềm"
+  if RI_TEN.Has(dev)
+    return RI_TEN[dev]
+  n := 0, s := ""
+  try {
+    DllCall("GetRawInputDeviceInfoW", "Ptr", dev, "UInt", 0x20000007, "Ptr", 0, "UInt*", &n)
+    if n {
+      b := Buffer(n * 2 + 2, 0)
+      DllCall("GetRawInputDeviceInfoW", "Ptr", dev, "UInt", 0x20000007, "Ptr", b, "UInt*", &n)
+      s := StrGet(b, "UTF-16")
+    }
+  }
+  ten := RegExMatch(s, "i)VID_([0-9A-F]{4}).{0,3}PID_([0-9A-F]{4})", &m) ? "VID_" m[1] "&PID_" m[2] : (s = "" ? "không rõ" : SubStr(RegExReplace(s, "^.*?#"), 1, 30))
+  RI_TEN[dev] := ten
+  return ten
+}
+; Tìm phím xuống tương ứng trong Raw Input: trả hDevice, 0 = phần mềm gửi, -1 = không thấy
+NguonPhim(vk, t) {
+  global RI_K
+  i := RI_K.Length
+  while (i >= 1) {
+    e := RI_K[i]
+    if (e.vk = vk && Abs(e.t - t) < 300 && !e.HasOwnProp("dung")) {
+      e.dung := 1
+      return e.dev
+    }
+    i -= 1
+  }
+  return -1
+}
+NguonChuot(nut, t) {
+  global RI_M
+  i := RI_M.Length
+  while (i >= 1) {
+    e := RI_M[i]
+    if (e.nut = nut && Abs(e.t - t) < 400 && !e.HasOwnProp("dung")) {
+      e.dung := 1
+      return e.dev
+    }
+    i -= 1
+  }
+  return -1
+}
+; Thiết bị chiếm đa số trong một chuỗi phím (để biết chuỗi gõ đến từ bàn phím hay máy quét)
+ThietBiChuoi(t0, t1) {
+  global RI_K
+  dem := Map(), best := -1, bn := 0
+  for e in RI_K
+    if (e.t >= t0 - 80 && e.t <= t1 + 80)
+      dem[e.dev] := (dem.Has(e.dev) ? dem[e.dev] : 0) + 1
+  for d, n in dem
+    if (n > bn)
+      best := d, bn := n
+  return best
+}
+LoaiThietBi(dev) {     ; nhãn ngắn cho log
+  global MAYQUET_TEN
+  if (dev = -1)
+    return ""
+  if (dev = 0)
+    return "phần mềm"
+  ten := TenThietBi(dev)
+  return MAYQUET_TEN.Has(ten) ? "máy quét " ten : ten
+}
+HocMayQuet(dev) {      ; thiết bị vừa gõ với tốc độ máy quét -> ghi nhớ là máy quét
+  global MAYQUET_TEN
+  if (dev <= 0)
+    return
+  ten := TenThietBi(dev)
+  if !MAYQUET_TEN.Has(ten) {
+    MAYQUET_TEN[ten] := 1
+    try FileAppend(ten "`n", A_ScriptDir "\may_quet.txt", "UTF-8")
+  }
+}
+; ================= v29: PHẦN TỬ DƯỚI CON TRỎ (UI Automation) =================
+UIA := 0
+UiaTai(x, y) {
+  global UIA
+  kq := {loai: "", ten: "", id: "", gt: ""}
+  try {
+    if !UIA
+      UIA := ComObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", "{30cbe57d-d9d0-452a-ab13-7ac5ac4825ee}")
+    el := 0
+    ComCall(7, UIA, "Int64", (y << 32) | (x & 0xFFFFFFFF), "Ptr*", &el)    ; ElementFromPoint
+    if !el
+      return kq
+    kq.ten := UiaProp(el, 30005), kq.id := UiaProp(el, 30011), kq.loai := UiaProp(el, 30004)
+    if (UiaProp(el, 30019) != "1")         ; ô mật khẩu: KHÔNG đọc giá trị
+      kq.gt := UiaProp(el, 30045)
+    ObjRelease(el)
+  }
+  return kq
+}
+UiaProp(el, pid) {
+  v := Buffer(24, 0), s := ""
+  try {
+    ComCall(10, el, "Int", pid, "Ptr", v)                                   ; GetCurrentPropertyValue
+    vt := NumGet(v, 0, "UShort")
+    if (vt = 8)
+      s := StrGet(NumGet(v, 8, "Ptr"), "UTF-16")
+    else if (vt = 2 || vt = 3)
+      s := String(NumGet(v, 8, "Int"))
+    else if (vt = 11)
+      s := NumGet(v, 8, "Short") ? "1" : "0"
+    DllCall("oleaut32\VariantClear", "Ptr", v)
+  }
+  return Trim(SubStr(s, 1, 60))
+}
 KiemO() {              ; con trỏ đã sang ô khác? -> ghi ô vừa rời ngay lập tức
   global focusH
   if paused
@@ -161,6 +323,8 @@ PhimChar(ih, c) {
   global goBuffer, goOcuaBuffer, focusH, goT0, goT1, goN, goH
   if paused
     return
+  if (Ord(c) < 32 && Ord(c) != 8)   ; Enter/Tab/… không phải chữ gõ (Enter đã ghi riêng thành "Phím Enter")
+    return
   KiemO()
   h := OHienTai()
   if !h
@@ -174,7 +338,7 @@ PhimChar(ih, c) {
   if (goN = 0 || h != goH || t - goT1 > 300)    ; chuỗi phím mới
     goT0 := t, goN := 0, goH := h
   goN += 1, goT1 := t
-  if (!OPT_PHIM || (cur && DangNgung(cur.scr)))
+  if (!OPT_PHIM || (cur && DangNgung(cur.scr)) || Ord(c) = 8)
     return
   goBuffer .= c, goOcuaBuffer := h
 }
@@ -184,24 +348,42 @@ LaQuetMa() {
   return goN >= 5 && (goT1 - goT0) / (goN - 1) < 35
 }
 FlushPhim() {
-  global goBuffer, goN, goH
+  global goBuffer, goN, goH, goT0, goT1, MAYQUET_TEN
+  if (goN = 0 && goBuffer = "")
+    return
+  dev := ThietBiChuoi(goT0, goT1)
   quet := LaQuetMa()
+  if (quet && dev > 0)
+    HocMayQuet(dev)                                  ; tốc độ máy quét -> nhớ thiết bị này là máy quét
+  else if (dev > 0 && MAYQUET_TEN.Has(TenThietBi(dev)))
+    quet := true                                     ; thiết bị đã biết là máy quét
   if quet {
     d := DemO(goH), d.quet += 1, d.nguoi := 0      ; ký tự của máy quét không tính là người gõ
   }
+  tb := LoaiThietBi(dev)
   if (goBuffer != "")
-    ThemBuoc(quet ? "Quét mã" : "Gõ", false, goBuffer)
+    ThemBuoc((dev = 0 ? "Gõ (phần mềm)" : quet ? "Quét mã" : "Gõ"), false, goBuffer (tb != "" ? " · " tb : ""))
   else if quet
-    ThemBuoc("Quét mã")
+    ThemBuoc("Quét mã", false, tb)
   goBuffer := "", goN := 0
 }
 FlushTuDien() {        ; ghi gộp các ô Trinasoft tự điền (chỉ ghi TÊN ô, không ghi giá trị)
   global tuDien
   if !tuDien.Count
     return
+  global OPT_GIATRI
   ds := []
-  for h in tuDien
-    try ds.Push(NhanCua(h))
+  for h in tuDien {
+    v := ""
+    if OPT_GIATRI {
+      try v := SubStr(Trim(ControlGetText(h)), 1, 30)
+      try {
+        if (InStr(WinGetClass(h), "EDIT") && (ControlGetStyle(h) & 0x20))
+          v := ""
+      }
+    }
+    try ds.Push(NhanCua(h) (v != "" ? ": " v : ""))
+  }
   tuDien := Map()
   ThemBuoc("Trinasoft tự điền " ds.Length " ô", false, Join(ds, ", "))
 }
@@ -230,21 +412,138 @@ NguonDan() {
   }
 }
 
-~LButton Up:: SetTimer GhiClick, -60
-~Enter:: GhiPhim("Enter")
-~NumpadEnter:: GhiPhim("Enter")
-~Esc:: GhiPhim("Esc")
-~F1:: GhiPhim("F1")
-~F2:: GhiPhim("F2")
-~F3:: GhiPhim("F3")
-~F4:: GhiPhim("F4")
-~F5:: GhiPhim("F5")
-~F6:: GhiPhim("F6")
-~F7:: GhiPhim("F7")
-~F8:: GhiPhim("F8")
-~F10:: GhiPhim("F10")
-~F11:: GhiPhim("F11")
-~F12:: GhiPhim("F12")
+~LButton Up:: ChupClick("L")
+; Chụp NGAY lúc thả chuột (trước khi màn hình đổi): vị trí, ô/nút, phần tử UI Automation
+ChupClick(nut) {
+  global LC_H, LC_T, LC_X, LC_Y
+  if paused
+    return
+  try {
+    CoordMode "Mouse", "Screen"
+    MouseGetPos &x, &y, &win, &ctl, 2
+    if !win || WinGetProcessName(win) != "Trinasoft.exe"
+      return
+    t := A_TickCount
+    if (nut = "L") {
+      KiemO()
+      DemO(OHienTai()).chuot += 1
+    }
+    dct := DllCall("GetDoubleClickTime", "UInt")
+    dbl := (nut = "L" && ctl = LC_H && t - LC_T <= dct && Abs(x - LC_X) <= 4 && Abs(y - LC_Y) <= 4)
+    if (nut = "L")
+      LC_H := ctl, LC_T := dbl ? 0 : t, LC_X := x, LC_Y := y
+    rx := "", ry := ""
+    if ctl {
+      try {
+        WinGetPos &cx, &cy, , , "ahk_id " ctl
+        rx := x - cx, ry := y - cy
+      }
+    }
+    info := {nut: nut, x: x, y: y, rx: rx, ry: ry, win: win, ctl: ctl, t: t, dbl: dbl, uia: UiaTai(x, y)}
+    SetTimer(GhiClick.Bind(info), -60)
+  }
+}
+GhiClick(info) {
+  global OPT_GIATRI
+  try {
+    win := info.win, ctl := info.ctl, u := info.uia
+    dev := NguonChuot(info.nut, info.t)
+    pm := (dev = 0) ? "(phần mềm) " : ""            ; click do phần mềm / điều khiển từ xa gửi
+    dbl := info.dbl ? "Double-click " : ""
+    ; thông tin chi tiết cho phân tích & tự động hoá: điểm click, vị trí trong ô, thiết bị, phần tử UIA
+    ct := "điểm " info.x "," info.y (info.rx != "" ? " · trong ô " info.rx "," info.ry : "") (LoaiThietBi(dev) != "" ? " · " LoaiThietBi(dev) : "")
+    if (u.loai != "" || u.ten != "" || u.id != "")
+      ct .= " · phần tử: " u.loai (u.ten != "" ? " '" u.ten "'" : "") (u.id != "" ? " id=" u.id : "") ((OPT_GIATRI && u.gt != "") ? " = " u.gt : "")
+    idU := u.id != "" ? " {id=" u.id "}" : ""
+    if (info.nut = "R") {
+      c := ctl ? WinGetClass(ctl) : ""
+      ThemBuoc(pm "Click phải [" (InStr(c, "EDIT") || InStr(c, "COMBOBOX") ? NhanCua(ctl) : (u.ten != "" ? u.ten : RegExReplace(c, "WindowsForms10\.|\.app.*"))) "]" idU, false, ct)
+      return
+    }
+    if (WinGetClass(win) = "#32768") {               ; menu bật lên
+      ThemBuoc(pm "Chọn menu" (u.ten != "" ? " [" u.ten "]" : ""), false, ct)
+      return
+    }
+    if !ctl {
+      ThemBuoc(pm dbl "Click [" (u.ten != "" ? u.ten : "vùng trống") "]" idU, false, ct)
+      return
+    }
+    c := WinGetClass(ctl), t := Trim(StrReplace(ControlGetText(ctl), "&"))
+    id := DinhDanh(ctl, win) idU
+    if InStr(c, "BUTTON") || c = "Button" {
+      st := 0
+      try st := ControlGetStyle(ctl) & 0xF
+      if (st = 2 || st = 3 || st = 5 || st = 6) {          ; ô tick (checkbox)
+        ck := 0
+        try ck := ControlGetChecked(ctl)
+        ThemBuoc(pm (ck ? "Tick [" : "Bỏ tick [") t "]" id, false, ct)
+      } else if (st = 4 || st = 9)                         ; nút chọn một (radio)
+        ThemBuoc(pm "Chọn [" t "]" id, false, ct)
+      else
+        ThemBuoc(pm dbl "Nút " t id, LaHopThoai(win, WinGetClass(win), WinGetTitle(win)), ct)
+    }
+    else if (t = "toolStrip1" || InStr(c, "Window.8") && t = "") {
+      ; thanh công cụ -> tên nút; bảng -> "Bấm bảng [cột]" (dòng & giá trị nằm ở phần chi tiết)
+      if (u.ten != "" && RegExMatch(u.ten, "^(.*?)\s+(Row|Dòng)\s+\d+", &mr))
+        ThemBuoc(pm dbl "Bấm bảng [" Trim(mr[1]) "]" id, false, ct)
+      else if (u.ten != "")
+        ThemBuoc(pm dbl "Bấm [" u.ten "]" id, false, ct)
+      else
+        ThemBuoc(pm dbl "Bấm thanh công cụ/bảng" id, false, ct)
+    }
+    else if InStr(c, "COMBOBOX")
+      DemO(ctl).ds += 1, ThemBuoc(pm "Mở danh sách [" NhanCua(ctl) "]" id, false, ct)
+    else if InStr(c, "EDIT")
+      ThemBuoc(pm dbl "Click ô [" NhanCua(ctl) "]" id, false, ct)
+    else if InStr(c, "SysTabControl32")
+      ThemBuoc(pm "Chọn tab" (u.ten != "" ? " [" u.ten "]" : "") id, false, ct)
+    else if InStr(c, "SysDateTimePick32")
+      ThemBuoc(pm "Chọn ngày [" NhanCua(ctl) "]" id, false, ct)
+    else
+      ThemBuoc(pm dbl "Click [" (u.ten != "" ? u.ten : RegExReplace(c, "WindowsForms10\.|\.app.*") (t != "" ? " " SubStr(t, 1, 30) : "")) "]" id, false, ct)
+  }
+}
+~RButton Up:: ChupClick("R")
+; Mọi phím điều hướng / chức năng / tổ hợp đều là 1 bước của quy trình
+DangKyPhim() {
+  for k in ["Enter", "NumpadEnter", "Esc", "Tab", "Delete", "Insert", "Up", "Down", "Left", "Right", "PgUp", "PgDn", "Home", "End"]
+    Hotkey("~" k, GhiPhimHK.Bind(k = "NumpadEnter" ? "Enter" : k, k))
+  Hotkey("~+Tab", GhiPhimHK.Bind("Shift+Tab", "Tab"))
+  Loop 12 {
+    f := "F" A_Index
+    Hotkey("~" f, GhiPhimHK.Bind(f, f))
+    Hotkey("~+" f, GhiPhimHK.Bind("Shift+" f, f))
+    Hotkey("~^" f, GhiPhimHK.Bind("Ctrl+" f, f))
+    Hotkey("~!" f, GhiPhimHK.Bind("Alt+" f, f))
+  }
+  for k in StrSplit("abcdefghijklmnopqrstuwxyz0123456789")    ; bỏ v: Ctrl+V đã ghi riêng là "Dán"
+    Hotkey("~^" k, GhiPhimHK.Bind("Ctrl+" StrUpper(k), k))
+  for k in StrSplit("abcdefghijklmnopqrstuvwxyz0123456789")
+    Hotkey("~!" k, GhiPhimHK.Bind("Alt+" StrUpper(k), k))
+  Hotkey("~^Enter", GhiPhimHK.Bind("Ctrl+Enter", "Enter"))
+}
+DangKyPhim()
+; Phím do NGƯỜI nhấn thật (GetKeyState "P") hay do Trinasoft tự gửi (vd Enter -> Tab)
+GhiPhimHK(ten, phim, *) {
+  if paused || !WinActive("ahk_exe Trinasoft.exe")
+    return
+  vatLy := true
+  try vatLy := GetKeyState(phim, "P")
+  KiemO(), FlushPhim()                    ; chốt ô và chuỗi gõ TRƯỚC khi phím có tác dụng
+  vk := GetKeyVK(phim), t := A_TickCount, h := OHienTai()
+  SetTimer(GhiPhimMuon.Bind(ten, vk, t, vatLy, h), -40)
+}
+GhiPhimMuon(ten, vk, t, vatLy, h) {
+  dev := NguonPhim(vk, t)
+  phanMem := (dev = 0) || (dev = -1 && !vatLy)
+  if phanMem {                             ; Trinasoft / script / điều khiển từ xa gửi phím
+    ThemBuoc("Phím " ten " (phần mềm)")
+    return
+  }
+  if (ten = "F4")
+    DemO(h).ds += 1
+  ThemBuoc("Phím " ten, false, LoaiThietBi(dev))
+}
 
 ; ============================================================
 LayIP() {          ; IP công cộng của nhà mạng -> gợi ý chi nhánh
@@ -443,7 +742,7 @@ TheoDoiO(main) {
     d := DEM.Has(focusH) ? DEM.Delete(focusH) : DemO(0)
     if (d.nguoi || d.quet || d.dan || d.ds || d.chuot || d.tatca)
       VUAROI[focusH] := A_TickCount
-    if (v != focusVal) {
+    if (v != focusVal || (d.nguoi > 0 && v != "") || d.quet > 0) {
       ghi := OPT_GIATRI ? (focusVal != "" ? focusVal " -> " v : v) : ""   ; giá trị TRƯỚC -> SAU khi sửa
       ; nguồn: máy quét > người gõ > dán > chọn bằng danh sách/chuột > script > Trinasoft tự điền
       src := d.quet ? "quét mã" : d.nguoi ? "gõ tay" : d.dan ? "dán" : (d.ds || d.chuot) ? "chọn" : (d.tatca > 0) ? "script" : ""
@@ -525,35 +824,6 @@ DinhDanh(ctl, win) {
   return out
 }
 
-GhiClick() {
-  if paused
-    return
-  try {
-    MouseGetPos ,, &win, &ctl, 2
-    KiemO()
-    if WinActive("ahk_exe Trinasoft.exe")
-      DemO(OHienTai()).chuot += 1
-    if !win || WinGetProcessName(win) != "Trinasoft.exe" || !ctl
-      return
-    c := WinGetClass(ctl), t := Trim(StrReplace(ControlGetText(ctl), "&"))
-    id := DinhDanh(ctl, win)
-    if InStr(c, "BUTTON") || c = "Button"
-      ThemBuoc("Nút " t id, LaHopThoai(win, WinGetClass(win), WinGetTitle(win)))
-    else if (t = "toolStrip1" || InStr(c, "Window.8") && t = "")
-      ThemBuoc("Bấm thanh công cụ/bảng" id)
-    else if InStr(c, "COMBOBOX")
-      DemO(ctl).ds += 1, ThemBuoc("Mở danh sách [" NhanCua(ctl) "]" id)
-  }
-}
-GhiPhim(k) {
-  if !paused && WinActive("ahk_exe Trinasoft.exe") {
-    KiemO()
-    if (k = "F4")
-      DemO(OHienTai()).ds += 1
-    FlushPhim()
-    ThemBuoc("Phím " k)
-  }
-}
 
 ThemBuoc(s, laThongBao := false, giaTri := "") {
   global cur, lastAction, buocHomNay
