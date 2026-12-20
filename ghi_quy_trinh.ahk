@@ -10,7 +10,7 @@ Persistent
 URL := "{{URL}}"
 KEY := "{{KEY}}"
 CHINHANH := "{{CN}}"
-PHIENBAN := "v29 - 20/12 (nguồn theo thiết bị + ngữ cảnh click)"
+PHIENBAN := "v29.1 - 21/12 (nguồn theo thiết bị + ngữ cảnh click)"
 AN := "{{AN}}"            ; "1" = chạy ẩn, không hiện biểu tượng khay
 
 ; Bỏ qua mọi lỗi phát sinh khi chạy -> KHÔNG tự tắt, lần sau thử lại
@@ -89,11 +89,15 @@ VUAROI := Map()                            ; ô người vừa thao tác (không
 RI_K := [], RI_M := []                     ; phím xuống / nút chuột thả gần đây {vk|nut, dev, t}
 RI_TEN := Map()                            ; hDevice -> tên rút gọn (VID_xxxx&PID_yyyy)
 MAYQUET_TEN := Map()                       ; tên thiết bị đã học là MÁY QUÉT (lưu trong may_quet.txt)
-try {
-  for ln in StrSplit(FileRead(A_ScriptDir "\may_quet.txt", "UTF-8"), "`n", "`r")
-    if (Trim(ln) != "")
-      MAYQUET_TEN[Trim(ln)] := 1
+DocMayQuet() {                             ; đọc danh sách máy quét đã học
+  global MAYQUET_TEN
+  try {
+    for dong in StrSplit(FileRead(A_ScriptDir "\may_quet.txt", "UTF-8"), "`n", "`r")
+      if (Trim(dong) != "")
+        MAYQUET_TEN[Trim(dong)] := 1
+  }
 }
+DocMayQuet()
 RI_Gui := Gui("+ToolWindow -Caption")
 DangKyRaw() {
   global RI_Gui
