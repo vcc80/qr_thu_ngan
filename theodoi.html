@@ -87,7 +87,13 @@
     </div>
     <div class="card"><b>⏱ Lượt làm lâu bất thường</b><p class="muted">Lâu hơn gấp đôi thời gian thường gặp của cùng màn hình (và trên 1 phút).</p><div id="sSlow"></div></div>
     <div class="card"><b>Phần mềm khác ngoài Trinasoft</b><div id="sApp" style="margin-top:8px"></div></div>
-    <div class="card"><button class="btn sec" id="bXlsx">Tải Excel dữ liệu chi tiết</button></div>
+    <div class="card"><b>Tải Excel dữ liệu chi tiết</b> <span class="muted">(theo ngày đã chọn ở trên)</span>
+      <div class="row2" style="margin-top:8px">
+        <div><label>Máy</label><select id="xMay"></select></div>
+        <div><label style="font-weight:400;margin-top:30px"><input type="checkbox" id="xTrina" style="width:auto"> Chỉ Trinasoft (+ Excel/Word)</label>
+          <label style="font-weight:400"><input type="checkbox" id="xCt" checked style="width:auto"> Kèm cột Chi tiết <span class="muted">(bỏ tick để file nhỏ hơn nhiều)</span></label></div>
+      </div>
+      <button class="btn sec" id="bXlsx">Tải Excel</button> <button class="btn sec" id="bXlsxMoi">Tải mỗi máy 1 file</button> <span class="muted" id="xInfo"></span></div>
   </section>
 
   <!-- CÀI ĐẶT -->
@@ -123,6 +129,10 @@
       <p class="warn" id="toanBoWarn" style="display:none">⚠ Đang bật ghi TOÀN BỘ nội dung màn hình: mọi dữ liệu hiển thị (gồm dữ liệu bệnh nhân) sẽ được lưu. Chỉ dùng để phân tích/dựng tự động hoá, hãy thông báo cho nhân viên, và tắt lại sau khi xong.</p>
       <label>Giữ dữ liệu chi tiết (ngày)</label><input type="number" id="oDays" min="3" max="365" style="max-width:140px">
       <button class="btn" id="bOpts">Lưu tuỳ chọn</button>
+    </div>
+    <div class="card">
+      <b>📊 Ghi Excel / Word theo máy</b> <span class="muted">(tick máy nào thì máy đó ghi thêm Excel/Word; cần bản v30 trở lên; có hiệu lực trong 1 phút)</span>
+      <div id="offList" style="margin-top:8px;columns:2 260px"></div>
     </div>
     <div class="card">
       <b>Cài chương trình ghi nhận lên máy</b>
@@ -214,10 +224,23 @@ function psCmd(){
 window.cp = id => { const el = $(id); el.select(); try{ navigator.clipboard.writeText(el.value); }catch(e){ document.execCommand('copy'); } alert('Đã sao chép.'); };
 function setAuto(){ clearInterval(timer); const s = +$('fAuto').value; if (s) timer = setInterval(load, s * 1000); }
 
+function veOffice(){
+  const ds = (DATA.may || []).slice().sort((a,b) => String(a.chinhanh+a.vitri).localeCompare(String(b.chinhanh+b.vitri)));
+  $('offList').innerHTML = ds.length ? ds.map(m => {
+    const v = (String(m.phienban||'').match(/v(\d+)/)||[])[1], cu = !v || +v < 30;
+    return `<label style="font-weight:400;display:block;break-inside:avoid"><input type="checkbox" data-off="${esc(m.id)}" ${m.office?'checked':''} style="width:auto"> ${esc(m.vitri||m.tenmay)} <span class="muted">${esc(m.chinhanh||'')} · ${esc(m.phienban ? m.phienban.split(' ')[0] : '?')}${cu?' (cần cài v30)':''}</span></label>`;
+  }).join('') : '<span class="muted">Chưa có máy.</span>';
+  $('offList').querySelectorAll('[data-off]').forEach(cb => cb.onchange = async () => {
+    try{ await call({action:'saveMay', id:cb.dataset.off, office:cb.checked});
+      const m = DATA.may.find(x => x.id === cb.dataset.off); if (m) m.office = cb.checked; }
+    catch(e){ alert(e.message); cb.checked = !cb.checked; }
+  });
+}
 async function load(){
   try{
     const r = await call({action:'monitor', from:$('fFrom').value, to:$('fTo').value, chinhanh:$('fCn').value});
-    DATA = r; $('upd').innerHTML = 'Cập nhật lúc ' + esc(r.now.slice(11)) + ' · ' + r.phien.length + ' phiên thao tác'
+    DATA = r; try{ veOffice(); }catch(e){} try{ xVe(); }catch(e){}
+    $('upd').innerHTML = 'Cập nhật lúc ' + esc(r.now.slice(11)) + ' · ' + r.phien.length + ' phiên thao tác'
       + (r.ver ? ' · Máy chủ: <b>' + esc(r.ver) + '</b>' : ' · <span class=\'warn\'>Máy chủ bản cũ (chưa có version)</span>')
       + ' · Ghi: ' + (r.opts.giaTriO?'nội dung ':'') + (r.opts.ghiPhim?'phím ':'') + (r.opts.chiTiet?'chi-tiết ':'') + (r.opts.toanBo?'TOÀN-BỘ ':'') + (!r.opts.giaTriO&&!r.opts.ghiPhim&&!r.opts.chiTiet&&!r.opts.toanBo?'(cơ bản)':'');
     if ($('tCfg').classList.contains('hidden')) {   // chỉ đồng bộ tùy chọn khi KHÔNG đang ở tab Cài đặt (tránh tự bỏ tích)
@@ -346,9 +369,34 @@ function renderStat(){
   const apl = Object.entries(ap).sort((a,b) => b[1]-a[1]).slice(0, 12);
   $('sApp').innerHTML = bars(apl.map(([k,v]) => [k, v, dur(v)]), apl.length ? apl[0][1] : 1);
 }
-$('bXlsx').onclick = () => exportXlsx(`TheoDoi_${$('fFrom').value}_${$('fTo').value}.xlsx`, `DỮ LIỆU THAO TÁC ${viDay($('fFrom').value)} – ${viDay($('fTo').value)}`,
-  ['Ngày','Máy','Chi nhánh','Phần mềm','Màn hình','Bắt đầu','Kết thúc','Số giây','Số thao tác','Chuỗi thao tác','Thông báo','Chi tiết'],
-  DATA.phien.map(p => [viDay(p.ngay), mayName(p.may), cnName(p.chinhanh), p.ungdung, p.manhinh, p.batdau, p.ketthuc, +p.giay, +p.sobuoc, p.chuoi, p.thongbao, p.chitiet]));
+function xLoc(may){
+  return DATA.phien.filter(p => (!may || p.may === may) && (!$('xTrina').checked || ['Trinasoft','Excel','Word'].includes(p.ungdung)));
+}
+function xTai(may, rows){
+  const ct = $('xCt').checked, ten = may ? mayName(may).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() + '_' : '';
+  const hd = ['Ngày','Máy','Chi nhánh','Phần mềm','Màn hình','Bắt đầu','Kết thúc','Số giây','Số thao tác','Chuỗi thao tác','Thông báo'].concat(ct ? ['Chi tiết'] : []);
+  exportXlsx(`TheoDoi_${ten}${$('fFrom').value}_${$('fTo').value}.xlsx`, `DỮ LIỆU THAO TÁC ${may ? mayName(may) + ' · ' : ''}${viDay($('fFrom').value)} – ${viDay($('fTo').value)}`, hd,
+    rows.map(p => [viDay(p.ngay), mayName(p.may), cnName(p.chinhanh), p.ungdung, p.manhinh, p.batdau, p.ketthuc, +p.giay, +p.sobuoc, p.chuoi, p.thongbao].concat(ct ? [p.chitiet] : [])));
+}
+function xVe(){
+  const cur = $('xMay').value, ids = [...new Set(DATA.phien.map(p => p.may))];
+  $('xMay').innerHTML = '<option value="">— Tất cả máy —</option>' + ids.map(id => [id, mayName(id), DATA.phien.filter(p => p.may === id).length])
+    .sort((a,b) => a[1].localeCompare(b[1])).map(([id,n,c]) => `<option value="${esc(id)}">${esc(n)} (${c} phiên)</option>`).join('');
+  if (ids.includes(cur)) $('xMay').value = cur;
+  xDem();
+}
+function xDem(){
+  const rows = xLoc($('xMay').value), kb = rows.reduce((s,p) => s + String(p.chuoi||'').length + ($('xCt').checked ? String(p.chitiet||'').length : 0) + 120, 0) * 1.3 / 1024;
+  $('xInfo').textContent = rows.length + ' phiên · khoảng ' + (kb > 1024 ? (kb/1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB');
+}
+['xMay','xTrina','xCt'].forEach(id => $(id).onchange = xDem);
+$('bXlsx').onclick = () => xTai($('xMay').value, xLoc($('xMay').value));
+$('bXlsxMoi').onclick = async () => {
+  const ids = [...new Set(xLoc('').map(p => p.may))];
+  if (!ids.length) return alert('Không có dữ liệu.');
+  if (!confirm('Tải ' + ids.length + ' file (mỗi máy 1 file)? Trình duyệt có thể hỏi cho phép tải nhiều file.')) return;
+  for (const id of ids){ xTai(id, xLoc(id)); await new Promise(r => setTimeout(r, 800)); }
+};
 
 /* ================= CÀI ĐẶT ================= */
 $('bOpts').onclick = async () => {
